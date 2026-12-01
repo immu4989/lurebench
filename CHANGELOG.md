@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add offline retained Dependabot-alert comparison and exact report replay against
+  a reviewed universal lock. Preserve unresolved findings and unsupported cases;
+  distinguish proposed-branch versions from default-branch alert resolution.
+  This does not dismiss alerts or establish deployed exposure or release safety.
+
 - Isolate cross-generator training/scoring callbacks from caller records and
   later folds using validated nested copies and retained reference targets.
   Mutation and failure regressions cover both split modes. This is ordinary

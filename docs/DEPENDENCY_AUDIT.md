@@ -10,6 +10,84 @@ models, agency records, application behavior, or procurement compliance. It uses
 [uv lockfile export](https://docs.astral.sh/uv/concepts/projects/export/).
 It does not implement a vulnerability database or silently ignore findings.
 
+## Compare retained GitHub alerts with a proposed lock
+
+GitHub [Dependabot alerts](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-alerts)
+track the default branch. A proposed branch can contain different locked versions
+without closing those alerts. The source-only reviewer script
+`scripts/reconcile_dependabot.py` compares a **retained open-alert snapshot**
+against this checkout's exact `pyproject.toml` and `uv.lock`, without network
+access, project imports, package installation, alert dismissal or source changes.
+
+Use a trusted checkout and approved Python 3.11+ environment containing
+**packaging==26.3**. First run `uv lock --check --offline`; identity/graph checks
+in the comparison do not establish dependency-resolution freshness.
+To collect your own snapshot, an authorized GitHub CLI session and jq can run:
+
+```sh
+alert_review_dir="$(mktemp -d)"
+gh api --paginate --slurp \
+  'repos/OWNER/REPOSITORY/dependabot/alerts?state=open&per_page=100' \
+  | jq 'add' > "$alert_review_dir/alerts.json"
+```
+
+Replace OWNER/REPOSITORY with the reviewed repository; use a private destination.
+Check both commands succeeded before proceeding. The GitHub CLI's `--slurp`
+cannot be combined with its `--jq`; the pipeline uses the separate jq executable.
+The comparison accepts the complete flat array or the same records projected to
+`number`, `state`, `html_url`, `dependency`, `security_vulnerability`, and
+`security_advisory` containing `ghsa_id`, `severity`, `withdrawn_at`.
+Other advisory details are not needed in a minimized review snapshot.
+Retained alert data may be sensitive; do not commit private repository snapshots.
+
+```sh
+python -B -I scripts/reconcile_dependabot.py --root . \
+  --alerts "$alert_review_dir/alerts.json" --repository OWNER/REPOSITORY \
+  --out "$alert_review_dir/comparison.json"
+python -B -I scripts/reconcile_dependabot.py --root . \
+  --alerts "$alert_review_dir/alerts.json" --repository OWNER/REPOSITORY \
+  --verify "$alert_review_dir/comparison.json"
+```
+
+The report counts every supplied alert, binds all three input byte strings,
+retains advisory IDs, known patch declarations and all locked versions of each
+matched public PyPI package. Repository URLs and the two package declarations
+must agree. It checks **all universal-lock versions**, not a selected deployment's
+markers or runtime reachability. No version is called safe simply because the
+advisory mentions a first patched release: membership in its reported range
+determines the result.
+
+| Exit | Comparison outcome | Meaning |
+|---|---|---|
+| 0 | `no_reported_range_matches` | Every supplied alert was evaluated; matching locked packages are outside those reported ranges or absent from this lock |
+| 1 | `affected` | At least one locked version matches a reported range, including findings with no listed fix |
+| 2 | `incomplete` or failed comparison | Empty snapshot, unsupported scope/range/version, malformed input, changed sources, replay mismatch or tool failure; not a clean result |
+
+Individual rows distinguish `affected`, `outside_reported_range`,
+`package_absent` and `not_evaluated`. Unsupported ecosystems/manifests, withdrawn
+advisories and alerts against the local editable project remain explicitly
+unevaluated. Pinned [PyPA range semantics](https://packaging.pypa.io/en/stable/specifiers.html)
+are used for supported final releases; prerelease, development and local-version
+cases, self-contradictory empty ranges and arbitrary equality (`===`) require
+separate review. These conservative
+limitations prevent ambiguous cases from disappearing into an apparent fix.
+A finding remains counted even when another row makes the overall report incomplete.
+
+Bounds are 16 MiB per input/report, 10,000 alerts, 1,000,000 version comparisons
+and the existing lock graph bounds. JSON rejects duplicate keys, non-finite
+numbers, lone surrogates, excessive depth and excessive structure. New reports
+use exclusive creation with mode 0600; verification never rewrites them.
+Inputs and verification output are reread to catch ordinary concurrent changes,
+not an adversarial writer or an atomic filesystem snapshot. Trusted ancestors
+are required; an I/O failure during creation can leave an incomplete new report.
+
+**No exit code establishes complete pagination, current advisory coverage,
+GitHub resolution, issuer authentication, installed exposure or release approval.**
+The report describes only supplied alerts and retained source bytes. Keep the
+snapshot, matching checkout revision and trusted reviewer scripts; run the
+separate fresh runtime/build audit before a release. This workflow neither
+merges a fix nor dismisses an alert.
+
 ## Run from a trusted checkout
 
 Use Python 3.11+ and reviewed uv (CI pins 0.12.3). Choose a **new** directory whose
