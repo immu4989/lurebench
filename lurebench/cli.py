@@ -13,7 +13,7 @@ from typing import List
 
 from .attacks import available as attacks_available
 from .attacks import get_attack
-from .audit import audit_splits
+from .audit import audit_splits, load_audit_inputs
 from .calibration import (
     build_policy,
     calibration_metrics,
@@ -21,6 +21,7 @@ from .calibration import (
     validate_calibration_configuration,
     validate_calibration_detector,
     validate_calibration_population,
+    validate_calibration_records,
     validate_risk_control_groups,
 )
 from .corpus import build_core, write_core
@@ -110,6 +111,148 @@ def _cmd_cross_generator(args: argparse.Namespace) -> int:
     else:
         print(md)
     return 0
+
+
+def _cmd_predictions(args: argparse.Namespace) -> int:
+    from .predictions import import_predictions, verify_predictions, write_prediction_template
+
+    try:
+        if args.prediction_operation == "prepare":
+            result = write_prediction_template(Path(args.dataset), Path(args.out),
+                                               task=args.task, name=args.detector_name,
+                                               context=args.context)
+        elif args.prediction_operation == "import":
+            result = import_predictions(Path(args.dataset), Path(args.predictions), Path(args.out))
+        else:
+            result = verify_predictions(Path(args.dataset), Path(args.predictions), Path(args.bundle))
+        print(json.dumps(result, indent=2, allow_nan=False))
+        return 0 if result.get("matches_replay", True) else 1
+    except (OSError, ValueError, TypeError, RuntimeError) as exc:
+        print(f"! prediction {args.prediction_operation} failed ({type(exc).__name__}); "
+              "no provider calls; existing outputs are not overwritten", file=sys.stderr)
+        return 2
+
+
+def _cmd_regressions(args: argparse.Namespace) -> int:
+    from .regressions import prepare_regressions, verify_regressions, write_regression_report
+
+    try:
+        if args.regression_operation == "prepare":
+            result = prepare_regressions(
+                Path(args.dataset), Path(args.out), name=args.detector_name,
+                context=args.context, threshold=args.threshold,
+            )
+        elif args.regression_operation == "check":
+            result = write_regression_report(
+                Path(args.dataset), Path(args.plan), Path(args.predictions), Path(args.out),
+            )
+        else:
+            result = verify_regressions(
+                Path(args.dataset), Path(args.plan), Path(args.predictions), Path(args.report),
+            )
+        print(json.dumps(result, indent=2, allow_nan=False))
+        if result.get("matches_replay") is False:
+            return 2
+        return 0 if result.get("expectations_met", True) else 1
+    except (OSError, ValueError, TypeError, RuntimeError, KeyError) as exc:
+        print(f"! regression {args.regression_operation} failed ({type(exc).__name__}); "
+              "no model calls; existing outputs are not overwritten", file=sys.stderr)
+        return 2
+
+
+def _cmd_regression_comparison(args: argparse.Namespace) -> int:
+    from .regression_comparison import verify_regression_comparison, write_regression_comparison
+
+    try:
+        inputs = tuple(Path(getattr(args, name)) for name in (
+            "dataset", "baseline_plan", "baseline_predictions", "candidate_plan", "candidate_predictions",
+        ))
+        if args.verify_comparison:
+            result = verify_regression_comparison(*inputs, Path(args.report))
+        else:
+            result = write_regression_comparison(*inputs, Path(args.out))
+        print(json.dumps(result, indent=2, allow_nan=False))
+        if result.get("matches_replay") is False:
+            return 2
+        return 0 if result["candidate_expectations_met"] else 1
+    except (OSError, ValueError, TypeError, RuntimeError, KeyError) as exc:
+        print(f"! regression comparison rejected ({type(exc).__name__}); "
+              "no model calls; existing outputs are not overwritten", file=sys.stderr)
+        return 2
+
+
+def _cmd_trials(args: argparse.Namespace) -> int:
+    from .trials import prepare_trials, verify_trial_report, write_trial_report
+
+    try:
+        if args.trial_operation == "prepare":
+            result = prepare_trials(
+                Path(args.dataset), Path(args.out), task=args.task,
+                name=args.detector_name, context=args.context,
+                trials=args.trials, threshold=args.threshold,
+            )
+        elif args.trial_operation == "evaluate":
+            result = write_trial_report(Path(args.dataset), Path(args.plan),
+                                        Path(args.outcomes), Path(args.out))
+        else:
+            result = verify_trial_report(Path(args.dataset), Path(args.plan),
+                                         Path(args.outcomes), Path(args.report))
+        print(json.dumps(result, indent=2, allow_nan=False))
+        if args.trial_operation == "verify":
+            return 0 if result["matches_replay"] else 1
+        if args.trial_operation == "evaluate":
+            return 0 if result["state"] == "completed" else 1
+        return 0
+    except (OSError, ValueError, TypeError, RuntimeError) as exc:
+        print(f"! trial {args.trial_operation} failed ({type(exc).__name__}); "
+              "no model calls; existing outputs are not overwritten", file=sys.stderr)
+        return 2
+
+
+def _cmd_inspect_predictions(args: argparse.Namespace) -> int:
+    from .inspect_bridge import convert_inspect_predictions, verify_inspect_predictions
+
+    try:
+        if args.inspect_operation == "convert":
+            result = convert_inspect_predictions(Path(args.dataset), Path(args.log), Path(args.out))
+        else:
+            result = verify_inspect_predictions(
+                Path(args.dataset), Path(args.log), Path(args.predictions),
+            )
+        print(json.dumps(result, indent=2, allow_nan=False))
+        return 0 if result.get("matches_replay", True) else 1
+    except (OSError, ValueError, TypeError, RuntimeError) as exc:
+        print(f"! Inspect conversion failed ({type(exc).__name__}); "
+              "no model or task execution; existing outputs are not overwritten", file=sys.stderr)
+        return 2
+
+
+def _cmd_handoff(args: argparse.Namespace) -> int:
+    from .handoff import (
+        convert_handoff,
+        prepare_handoff,
+        verify_handoff,
+        verify_handoff_predictions,
+    )
+
+    try:
+        if args.handoff_operation == "prepare":
+            result = prepare_handoff(Path(args.dataset), Path(args.out), task=args.task,
+                                     name=args.detector_name, context=args.context)
+        elif args.handoff_operation == "verify":
+            result = verify_handoff(Path(args.dataset), Path(args.bundle))
+        elif args.handoff_operation == "convert":
+            result = convert_handoff(Path(args.dataset), Path(args.bundle),
+                                     Path(args.response), Path(args.out))
+        else:
+            result = verify_handoff_predictions(Path(args.dataset), Path(args.bundle),
+                                                Path(args.response), Path(args.predictions))
+        print(json.dumps(result, indent=2, allow_nan=False))
+        return 0 if result.get("matches_replay", True) else 1
+    except (OSError, ValueError, TypeError, RuntimeError) as exc:
+        print(f"! label-withheld handoff rejected ({type(exc).__name__}); "
+              "no provider calls; existing outputs are not overwritten", file=sys.stderr)
+        return 2
 
 
 def _cmd_compare_panel(args: argparse.Namespace) -> int:
@@ -264,17 +407,20 @@ def _cmd_audit_splits(args: argparse.Namespace) -> int:
     try:
         split_paths = _parse_splits(args.split)
         audit = audit_splits(
-            {name: load_jsonl(path) for name, path in split_paths.items()},
+            load_audit_inputs(split_paths),
             threshold=args.threshold,
             shingle_size=args.shingle_size,
         )
+        payload = json.dumps(audit.as_dict(), indent=2)
+        if args.out:
+            _write_new_private(args.out, payload + "\n")
+    except OSError as exc:
+        print(f"! split audit input/output unavailable ({type(exc).__name__})", file=sys.stderr)
+        return 1
     except ValueError as exc:
         print(f"! {exc}", file=sys.stderr)
         return 1
-    payload = json.dumps(audit.as_dict(), indent=2)
     if args.out:
-        with open(args.out, "w", encoding="utf-8") as handle:
-            handle.write(payload + "\n")
         print(f"wrote {args.out}")
     else:
         print(payload)
@@ -298,6 +444,7 @@ def _cmd_calibrate(args: argparse.Namespace) -> int:
         )
         validate_calibration_detector(args.detector, args.task)
         records = load_jsonl(args.validation)
+        validate_calibration_records(records)
         record_ids = [record.id for record in records]
         labels = [TASK_TARGET[args.task](record) for record in records]
         validate_calibration_population(
@@ -358,7 +505,7 @@ def _parse_splits(pairs: List[str]) -> dict:
     splits = {}
     for pair in pairs:
         if "=" not in pair:
-            raise ValueError(f"--split expects name=path, got {pair!r}")
+            raise ValueError("--split expects name=path")
         name, path = pair.split("=", 1)
         name, path = name.strip(), path.strip()
         if not name or not path:
@@ -2790,6 +2937,96 @@ def build_parser() -> argparse.ArgumentParser:
             p_uncertainty.add_argument("--report", required=True)
         p_uncertainty.set_defaults(func=_cmd_uncertainty_cached)
 
+    for operation in ("prepare", "check", "verify"):
+        p_regression = sub.add_parser(f"{operation}-regressions",
+                                      help=f"{operation} development-only regression expectations")
+        p_regression.add_argument("--dataset", required=True)
+        if operation == "prepare":
+            p_regression.add_argument("--detector-name", required=True)
+            p_regression.add_argument("--context", required=True, help="reviewed config; no secrets")
+            p_regression.add_argument("--threshold", type=float, required=True)
+        else:
+            p_regression.add_argument("--plan", required=True)
+            p_regression.add_argument("--predictions", required=True)
+        if operation == "verify":
+            p_regression.add_argument("--report", required=True)
+        else:
+            p_regression.add_argument("--out", required=True, help="new private output file")
+        p_regression.set_defaults(func=_cmd_regressions, regression_operation=operation)
+
+    for command in ("compare-regressions", "verify-regression-comparison"):
+        p_change = sub.add_parser(command, help="reconstruct case-preserving development change review")
+        for field in ("dataset", "baseline-plan", "baseline-predictions", "candidate-plan", "candidate-predictions"):
+            p_change.add_argument(f"--{field}", required=True)
+        verify_comparison = command == "verify-regression-comparison"
+        p_change.add_argument("--report" if verify_comparison else "--out", required=True)
+        p_change.set_defaults(func=_cmd_regression_comparison, verify_comparison=verify_comparison)
+
+    for operation in ("prepare", "evaluate", "verify"):
+        p_trials = sub.add_parser(f"{operation}-trials",
+                                 help=f"{operation} explicit repeated-trial accounting offline")
+        p_trials.add_argument("--dataset", required=True)
+        if operation == "prepare":
+            p_trials.add_argument("--task", choices=["fraud", "provenance"], required=True)
+            p_trials.add_argument("--detector-name", required=True)
+            p_trials.add_argument("--context", required=True, help="reviewed configuration; no secrets")
+            p_trials.add_argument("--trials", type=int, required=True)
+            p_trials.add_argument("--threshold", type=float, required=True)
+        else:
+            p_trials.add_argument("--plan", required=True)
+            p_trials.add_argument("--outcomes", required=True)
+        if operation == "verify":
+            p_trials.add_argument("--report", required=True)
+        else:
+            p_trials.add_argument("--out", required=True, help="new study directory or report file")
+        p_trials.set_defaults(func=_cmd_trials, trial_operation=operation)
+
+    for operation in ("prepare", "verify", "convert", "verify-predictions"):
+        command = "verify-handoff-predictions" if operation == "verify-predictions" else f"{operation}-handoff"
+        p_handoff = sub.add_parser(command,
+                                   help=f"{operation} an offline label-withheld evaluator handoff")
+        p_handoff.add_argument("--dataset", required=True)
+        if operation == "prepare":
+            p_handoff.add_argument("--task", choices=["fraud", "provenance"], required=True)
+            p_handoff.add_argument("--detector-name", required=True)
+            p_handoff.add_argument("--context", required=True, help="shared reviewed config; no secrets")
+        else:
+            p_handoff.add_argument("--bundle", required=True, help="retained private handoff directory")
+        if operation in ("convert", "verify-predictions"):
+            p_handoff.add_argument("--response", required=True)
+        if operation == "verify-predictions":
+            p_handoff.add_argument("--predictions", required=True)
+        if operation in ("prepare", "convert"):
+            p_handoff.add_argument("--out", required=True, help="new private directory or output file")
+        p_handoff.set_defaults(func=_cmd_handoff, handoff_operation=operation)
+
+    for operation in ("convert", "verify"):
+        p_inspect = sub.add_parser(f"{operation}-inspect-predictions",
+                                   help=f"{operation} a declared Inspect probability export offline")
+        p_inspect.add_argument("--dataset", required=True)
+        p_inspect.add_argument("--log", required=True, help="supported plain JSON log; not .eval")
+        if operation == "convert":
+            p_inspect.add_argument("--out", required=True, help="new private predictions file")
+        else:
+            p_inspect.add_argument("--predictions", required=True)
+        p_inspect.set_defaults(func=_cmd_inspect_predictions, inspect_operation=operation)
+
+    for operation in ("prepare", "import", "verify"):
+        p_predictions = sub.add_parser(f"{operation}-predictions",
+                                       help=f"{operation} external detector predictions offline")
+        p_predictions.add_argument("--dataset", "-d", required=True)
+        if operation == "prepare":
+            p_predictions.add_argument("--task", choices=["fraud", "provenance"], required=True)
+            p_predictions.add_argument("--detector-name", required=True)
+            p_predictions.add_argument("--context", required=True, help="reviewed model/config/run identity; no secrets")
+        else:
+            p_predictions.add_argument("--predictions", required=True, help="completed version 1 JSON template")
+        if operation == "verify":
+            p_predictions.add_argument("--bundle", required=True, help="existing import directory")
+        else:
+            p_predictions.add_argument("--out", required=True, help="new template file or new import directory")
+        p_predictions.set_defaults(func=_cmd_predictions, prediction_operation=operation)
+
     p_panel = sub.add_parser("compare-panel", help="planned cached comparisons with Holm correction")
     p_panel.add_argument("--dataset", "-d", required=True)
     p_panel.add_argument("--plan", required=True, help="strict local JSON plan; cache paths relative to this file")
@@ -3719,7 +3956,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--threshold", type=float, default=0.8, help="word-shingle Jaccard threshold (default: 0.8)"
     )
     p_audit.add_argument("--shingle-size", type=int, default=5)
-    p_audit.add_argument("--out", "-o", default=None, help="write JSON report here")
+    p_audit.add_argument("--out", "-o", default=None, help="write a new private JSON report (no overwrite)")
     p_audit.add_argument(
         "--fail-on-leakage",
         action="store_true",

@@ -6,7 +6,12 @@ from decimal import Decimal, localcontext
 
 import pytest
 
-from lurebench.calibration import binomial_cdf, clopper_pearson_upper
+from lurebench.calibration import (
+    binomial_cdf,
+    binomial_sf,
+    clopper_pearson_upper,
+    minimum_zero_event_sample,
+)
 
 
 @pytest.mark.parametrize("events,trials", [(40000, 100000), (450000, 1000000)])
@@ -82,3 +87,129 @@ def test_nonzero_event_bounds_match_independent_beta_quantile(events, trials, co
     stats = pytest.importorskip("scipy.stats")
     expected = float(stats.beta.ppf(confidence, events + 1, trials - events))
     assert clopper_pearson_upper(events, trials, confidence) == pytest.approx(expected, rel=2e-11)
+
+
+@pytest.mark.parametrize("events,trials,p", [
+    (0, 10, 1e-20), (1, 10, 1e-20), (5, 10, 1e-20),
+    (9, 10, .01), (99, 100, .5), (5, 20, .3),
+    (1, 10, 1e-160), (9, 10, .999999),
+])
+def test_direct_survival_matches_decimal_not_rounded_cdf(events, trials, p):
+    with localcontext() as context:
+        context.prec = 100
+        probability = Decimal.from_float(p)
+        expected = float(sum(
+            Decimal(math.comb(trials, k)) * probability ** k
+            * (1 - probability) ** (trials - k)
+            for k in range(events + 1, trials + 1)
+        ))
+    assert binomial_sf(events, trials, p) == pytest.approx(expected, rel=2e-13, abs=1e-323)
+    if 0 < expected < 1e-17:
+        assert binomial_cdf(events, trials, p) == 1.0
+        assert binomial_sf(events, trials, p) > 0.0
+
+
+@pytest.mark.parametrize("events,trials,p,expected", [
+    (-1, 0, 0., 1.), (0, 0, 0., 0.), (0, 0, 1., 0.),
+    (-1, 10, .5, 1.), (10, 10, .5, 0.), (5, 10, 0., 0.), (5, 10, 1., 1.),
+])
+def test_survival_endpoints(events, trials, p, expected):
+    assert binomial_sf(events, trials, p) == expected
+
+
+@pytest.mark.parametrize("events,trials,p", [
+    (True, 10, .1), (1, True, .1), (1., 10, .1), (0, -1, .1),
+    (-2, 10, .1), (11, 10, .1), (1, 10, None), (1, 10, True),
+    (1, 10, math.nan), (1, 10, math.inf), (1, 10, -.1), (1, 10, 1.1),
+])
+def test_survival_rejects_invalid_inputs(events, trials, p):
+    with pytest.raises(ValueError):
+        binomial_sf(events, trials, p)
+
+
+@pytest.mark.parametrize("events,trials,confidence", [
+    (1, 2, 1e-20), (1, 10000, 1e-20), (5000, 10000, 1e-20),
+    (9999, 10000, 1e-20), (1, 10000, 1e-12), (50, 100, 1e-12),
+    (99, 100, 1e-6),
+])
+def test_small_confidence_and_small_quantiles_match_scipy(events, trials, confidence):
+    stats = pytest.importorskip("scipy.stats")
+    expected = float(stats.beta.ppf(confidence, events + 1, trials - events))
+    assert clopper_pearson_upper(events, trials, confidence) == pytest.approx(
+        expected, rel=2e-11, abs=0,
+    )
+
+
+@pytest.mark.parametrize("events,trials,confidence", [
+    (1, 2, 1e-300), (1, 10, 1e-201), (1, 10, math.ulp(0.0)),
+    (5, 10, math.ulp(0.0)), (50, 100, math.ulp(0.0)),
+])
+def test_extreme_quantiles_against_independent_decimal_inversion(events, trials, confidence):
+    # At these extremes the pinned SciPy beta PPF may warn/return a failed root.
+    # Use an independent high-precision polynomial and Decimal bisection instead.
+    with localcontext() as context:
+        context.prec = 100
+        target = Decimal.from_float(confidence)
+        lower, upper = Decimal(0), Decimal(1)
+        coefficients = [(k, Decimal(math.comb(trials, k))) for k in range(events + 1, trials + 1)]
+        for _ in range(1200):
+            midpoint = (lower + upper) / 2
+            tail = sum(coefficient * midpoint ** k * (1 - midpoint) ** (trials - k)
+                       for k, coefficient in coefficients)
+            if tail < target:
+                lower = midpoint
+            else:
+                upper = midpoint
+            if lower and upper - lower < lower * Decimal("1e-60"):
+                break
+        else:
+            pytest.fail("independent Decimal inversion did not converge")
+        expected = float(upper)
+    assert clopper_pearson_upper(events, trials, confidence) == pytest.approx(
+        expected, rel=2e-11, abs=0,
+    )
+
+
+@pytest.mark.parametrize("trials,confidence", [(10, 1e-20), (10000, math.ulp(0.0))])
+def test_all_but_one_event_has_independent_closed_form(trials, confidence):
+    with localcontext() as context:
+        context.prec = 100
+        expected = float((Decimal.from_float(confidence).ln() / trials).exp())
+    assert clopper_pearson_upper(trials - 1, trials, confidence) == pytest.approx(
+        expected, rel=2e-11, abs=0,
+    )
+
+
+def test_large_sample_one_event_bound_against_decimal_closed_polynomial():
+    # At n=10 million the pinned SciPy beta PPF differs by ~1.1e-10 relative.
+    # The independent closed-form CDF verifies which root is accurate without
+    # loosening a tolerance merely to make two implementations agree.
+    trials = 10_000_000
+    confidence = .95
+    with localcontext() as context:
+        context.prec = 90
+        alpha = 1 - Decimal.from_float(confidence)
+        lower, upper = Decimal(0), Decimal(1)
+        for _ in range(350):
+            p = (lower + upper) / 2
+            q = 1 - p
+            cdf = q ** (trials - 1) * (q + trials * p)
+            if cdf > alpha:
+                lower = p
+            else:
+                upper = p
+        expected = float(upper)
+    assert clopper_pearson_upper(1, trials, confidence) == pytest.approx(
+        expected, rel=2e-13, abs=0,
+    )
+
+
+@pytest.mark.parametrize("target,confidence", [(.99, math.ulp(0.0)), (math.ulp(0.0), .95)])
+def test_zero_event_planning_count_does_not_underflow_or_overflow(target, confidence):
+    from fractions import Fraction
+
+    ratio = Fraction(-math.log1p(-confidence)) / Fraction(-math.log1p(-target))
+    result = minimum_zero_event_sample(target, confidence)
+    assert result >= 1
+    assert result == math.ceil(ratio)
+    assert result - 1 < ratio <= result

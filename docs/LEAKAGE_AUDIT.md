@@ -19,9 +19,58 @@ existing convention, two empty sets have similarity one. They are therefore
 reported conservatively, not silently missed by the inverted index.
 
 At threshold zero **every cross-split pair qualifies**, including disjoint
-texts. This intentionally requires quadratic output and can be expensive;
-use a positive threshold for ordinary corpus audits. Even positive thresholds
-can produce quadratic work/output when most records share shingles.
+texts. Even positive thresholds can produce quadratic work/output when most
+records share shingles. The source-branch implementation now stops at explicit
+work/output limits; it does not silently sample or truncate those pairs.
+
+## Bounded, all-or-error analysis
+
+The limits below apply across the **whole audit**, not separately to each split
+pair. Within the limits, findings and similarity values retain the existing
+algorithm's semantics. Exceeding a limit raises `AuditLimitExceeded` in Python
+and exits 1 in the CLI, with no report or partial `passed` value. A resource stop
+means **not evaluated**, not clean data and not evidence that leakage exists.
+
+| Resource | Source-branch limit |
+|---|---:|
+| Named splits | 2–16, names up to 128 characters without controls/surrogates |
+| Total records / message-text characters | 50,000 / 8 Mi characters |
+| Retained per-record unique shingles / their total characters | 500,000 / 32 Mi characters |
+| Candidate/index-posting visits | 5,000,000 |
+| Jaccard comparisons / cumulative input-set sizes | 250,000 / 20,000,000 items |
+| Combined family-boundary and near-duplicate findings | 20,000 |
+| CLI source bytes | 8 MiB per file, 32 MiB combined; empty files reserve one byte |
+| CLI JSONL record bytes | 1 MiB including its line ending |
+
+Repeated terms in different records count separately toward retained shingles.
+Repeated index postings count even if they refer to an already-seen candidate.
+Comparison count and cumulative set size are checked before calculating the next
+similarity. Shared family findings count only once per component/boundary.
+Rolling shingle generation avoids allocating a separate full word list; Jaccard
+uses intersection size without materializing a union set.
+
+The core-v2 **clustering stage** shares record/text, shingle, posting and
+similarity-work limits. Its subsequent boundary audit also applies finding limits.
+These limits do not retroactively bound all earlier corpus-source loading and
+deduplication work. V1 split assignments and previously published files remain
+unchanged. Large historical records that previously ran may now be refused by
+the audit CLI; this is an explicit intake change, not permission to omit them.
+
+For a larger corpus, use a separately reviewed scalable audit or a documented
+complete partitioning method that checks **every cross-partition boundary**.
+Auditing each shard independently can miss leakage; do not present that as an
+equivalent substitute. Raising limits in a local fork changes the resource
+contract. Counters are not an OS memory cap, timeout, or proof of independence.
+
+`--out` now creates a new mode-0600 report and refuses existing files, directories,
+or symlink entries. Without `--out`, stdout remains unchanged; shell redirection
+can overwrite files and create permissive permissions. Reports include record
+and family identifiers, so review them before sharing. Input paths retain
+Hub-compatible symlink handling; use trusted directories. This is not an atomic
+multi-file snapshot or publisher authentication. Missing/unavailable files return
+a controlled error without echoing their paths.
+
+## Declared lineage
 
 The audit requires at least two named splits. Repeated CLI split names and
 empty names/paths are rejected instead of overwriting an earlier input. A

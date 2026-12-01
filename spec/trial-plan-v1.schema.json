@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/immu4989/lurebench/spec/trial-plan-v1.schema.json",
+  "title": "LureBench scheduled repeated-trial plan",
+  "description": "Shape only. Runtime also binds exact dataset bytes and record count and caps records times trials at 50000. A plan hash is not trusted preregistration.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "task",
+    "dataset_sha256",
+    "records",
+    "trials",
+    "detector",
+    "threshold"
+  ],
+  "properties": {
+    "schema": {
+      "const": "lurebench-trial-plan-v1"
+    },
+    "task": {
+      "enum": [
+        "fraud",
+        "provenance"
+      ]
+    },
+    "dataset_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "records": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "trials": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 100
+    },
+    "detector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "context"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "context": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      }
+    },
+    "threshold": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  }
+}

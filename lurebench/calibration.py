@@ -30,6 +30,25 @@ MAX_BOOTSTRAP_REPLICATES = 10_000
 MAX_BOOTSTRAP_DRAWS = 50_000_000
 
 
+def validate_calibration_records(records):
+    """Reject explicitly ineligible record metadata before any model work.
+
+    This is a declaration guard, not provenance authentication or an independence
+    test. Missing/null review remains permitted for legacy sourced records. Callers
+    using the array-only numerical API must enforce their own evidence admission.
+    Never filter rejected rows: silently changing a calibration cohort is unsafe.
+    """
+    for record in records:
+        meta = getattr(record, "meta", None)
+        if not isinstance(meta, dict):
+            raise ValueError("calibration record metadata must be an object")
+        if meta.get("evaluation_role") == "development_regression":
+            raise ValueError("development regression cases cannot be calibration evidence")
+        review = meta.get("review")
+        if review is not None and (type(review) is not str or review != "approved"):
+            raise ValueError("calibration records with a declared review state must be approved")
+
+
 def validate_bootstrap_configuration(replicates, confidence, seed, n_records, *, allow_zero=False):
     """Bound resampling work before scoring or statistic callbacks.
 
@@ -315,10 +334,14 @@ def _validate_policy(policy: DecisionPolicy) -> None:
         raise ValueError("declared counts do not establish the target FPR bound")
 
 
-def _relative_binomial_weights(trials: int, probability: float):
+def _relative_binomial_weights(trials: int, probability: float, *, logarithmic=False):
     """Stream mode-scaled weights without rounded subnormal fixed points."""
     mode = min(trials, math.floor((trials + 1) * probability))
-    yield mode, 1.0
+    yield mode, 0.0 if logarithmic else 1.0
+    # In log mode, retain tails far below the smallest binary64 probability.
+    # Even summing `trials + 1` omitted terms cannot affect a representable
+    # probability at binary64 precision. This also bounds each traversal.
+    log_cutoff = math.log(math.ulp(0.0)) - math.log(trials + 1) - 40
     for step in (-1, 1):
         index, term, log_term = mode, 1.0, None
         while 0 <= index + step <= trials:
@@ -339,11 +362,13 @@ def _relative_binomial_weights(trials: int, probability: float):
             else:
                 log_term += math.log(ratio)
                 next_term = math.exp(log_term)
-            if next_term == 0:
+            if (not logarithmic and next_term == 0) or (
+                logarithmic and log_term is not None and log_term < log_cutoff
+            ):
                 break
             index += step
             term = next_term
-            yield index, term
+            yield index, (math.log(term) if log_term is None else log_term) if logarithmic else term
 
 
 def binomial_cdf(events: int, trials: int, probability: float) -> float:
@@ -378,6 +403,57 @@ def binomial_cdf(events: int, trials: int, probability: float) -> float:
     return min(1.0, max(0.0, lower_tail / normalizer))
 
 
+def binomial_sf(events: int, trials: int, probability: float) -> float:
+    """Return ``P[X > events]`` directly, without subtracting a rounded CDF."""
+    if type(trials) is not int or type(events) is not int:
+        raise ValueError("binomial counts must be integers")
+    if trials < 0 or events < -1 or events > trials:
+        raise ValueError("invalid binomial event count")
+    probability = validate_threshold(probability)
+    if events < 0:
+        return 1.0
+    if events == trials or probability == 0:
+        return 0.0
+    if probability == 1:
+        return 1.0
+    if events == 0:
+        return -math.expm1(trials * math.log1p(-probability))
+    normalizer = math.fsum(weight for _, weight in _relative_binomial_weights(trials, probability))
+    upper_tail = math.fsum(weight for index, weight in _relative_binomial_weights(trials, probability)
+                           if index > events)
+    return min(1.0, max(0.0, upper_tail / normalizer))
+
+
+def _binomial_logsf(events: int, trials: int, probability: float) -> float:
+    """Stable small-tail comparison, including subnormal confidence levels.
+
+    Internal: callers have validated inputs and use this for inversion/testing.
+    Re-scale the selected tail separately from the distribution so individual
+    subnormal weights are not rounded before summation and normalization.
+    """
+    if events == trials or probability == 0:
+        return -math.inf
+    if events < 0 or probability == 1:
+        return 0.0
+    def weights():
+        return _relative_binomial_weights(trials, probability, logarithmic=True)
+
+    largest = max((value for index, value in weights() if index > events), default=-math.inf)
+    if largest == -math.inf:
+        return -math.inf
+    scaled = math.fsum(math.exp(value - largest) for index, value in weights() if index > events)
+    normalizer = math.fsum(value for _, value in _relative_binomial_weights(trials, probability))
+    return min(0.0, largest + math.log(scaled) - math.log(normalizer))
+
+
+def _rejects_binomial_risk(events: int, trials: int, probability: float, confidence: float) -> bool:
+    if confidence < 1e-200:
+        return _binomial_logsf(events, trials, probability) >= math.log(confidence)
+    if confidence <= 0.5:
+        return binomial_sf(events, trials, probability) >= confidence
+    return binomial_cdf(events, trials, probability) <= 1.0 - confidence
+
+
 def clopper_pearson_upper(
     events: int, trials: int, confidence: float = 0.95
 ) -> float:
@@ -395,11 +471,15 @@ def clopper_pearson_upper(
         bound = -math.expm1(math.log1p(-confidence) / trials)
         # Round outward, including when the mathematical bound is subnormal.
         return min(1.0, math.nextafter(bound, math.inf))
-    alpha = 1.0 - confidence
     lower, upper = 0.0, 1.0
-    for _ in range(64):
+    # 64 absolute bisections cannot resolve very small positive quantiles.
+    # Binary64 has at most 1074 halvings down to its smallest subnormal;
+    # terminate sooner when the endpoints are adjacent representable values.
+    for _ in range(1076):
         midpoint = (lower + upper) / 2.0
-        if binomial_cdf(events, trials, midpoint) > alpha:
+        if midpoint == lower or midpoint == upper:
+            break
+        if not _rejects_binomial_risk(events, trials, midpoint, confidence):
             lower = midpoint
         else:
             upper = midpoint
@@ -414,7 +494,14 @@ def minimum_zero_event_sample(target_fpr: float, confidence: float = 0.95) -> in
         raise ValueError("target_fpr must be in (0, 1)")
     if not 0 < confidence < 1:
         raise ValueError("confidence must be in (0, 1)")
-    return math.ceil(math.log1p(-confidence) / math.log1p(-target_fpr))
+    # Divide the represented logs as integer ratios, not binary64: the quotient
+    # can exceed the largest float or underflow to zero for valid probabilities.
+    # This remains a log-based planning estimate, not an acceptance decision.
+    numerator, denominator = (-math.log1p(-confidence)).as_integer_ratio()
+    unit_numerator, unit_denominator = (-math.log1p(-target_fpr)).as_integer_ratio()
+    dividend = numerator * unit_denominator
+    divisor = denominator * unit_numerator
+    return (dividend + divisor - 1) // divisor
 
 
 def select_risk_controlled_threshold(
@@ -462,7 +549,7 @@ def select_risk_controlled_threshold(
     low, high = -1, n_negative
     while high - low > 1:
         midpoint = (low + high) // 2
-        if binomial_cdf(midpoint, n_negative, target_fpr) <= alpha:
+        if _rejects_binomial_risk(midpoint, n_negative, target_fpr, confidence):
             low = midpoint
         else:
             high = midpoint
@@ -493,7 +580,8 @@ def select_risk_controlled_threshold(
     metrics = evaluate(y_true, predictions, scores)
     p_value = binomial_cdf(false_positives, n_negative, target_fpr)
     upper_bound = clopper_pearson_upper(false_positives, n_negative, confidence)
-    if p_value > alpha or upper_bound > target_fpr:
+    if (not _rejects_binomial_risk(false_positives, n_negative, target_fpr, confidence)
+            or p_value > alpha or upper_bound > target_fpr):
         # At extreme confidence or a numerical boundary, refuse certification
         # rather than allowing rounded CDF decisions to contradict the bound.
         raise ValueError("floating-point evidence does not establish the requested FPR bound")

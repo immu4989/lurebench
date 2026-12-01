@@ -11,6 +11,16 @@ secure implementation, establish compliance, or predict deployment performance.
 
 ## Run the reference implementation
 
+The **unreleased** default suite is version `1.1.0`: 33 cases (7 accept, 26
+reject). It adds population/routing constraints, resilience rate types,
+partition-slice accounting and gate-summary consistency, with positive partial
+labeling and overlapping-evidence cases. Its original twelve vector files retain
+their exact bytes and hashes. New runners also accept historical `1.0.0` suites
+and reports; passing those twelve cases does not establish `1.1.0` coverage.
+
+Published PyPI 0.11.0 contains the earlier `1.0.0` suite. The following pinned
+installation example reproduces that released suite, not unreleased changes:
+
 ```bash
 python -m pip install "lurebench==0.11.0"
 lurebench conformance
@@ -46,8 +56,8 @@ the result schema is
 
 ## Requirements for independent implementations
 
-An implementation claiming conformance to `lureeval-v1-semantic` version `1.0.0`
-must:
+An implementation claiming conformance to `lureeval-v1-semantic` must identify the
+suite version **and exact manifest digest**, and must:
 
 1. parse the manifest as strict UTF-8 JSON, rejecting duplicate object keys,
    non-finite numbers, malformed UTF-8, and trailing data;
@@ -76,6 +86,9 @@ git diff --exit-code -- conformance/lureeval-v1
 Every vector is intentionally synthetic. Invalid files are malformed in one
 targeted way and must never be used as detector inputs. Any vector change requires
 a suite-version decision, regenerated hashes, schema validation, and human review.
+The `1.1.0` additions are locally tested source-branch work pending release review.
+The generator is checked byte-for-byte in tests, and the installed-wheel smoke
+runs all 33 vectors with optional provider/ML dependencies forbidden.
 
 DSSE signature authentication is intentionally outside this semantic profile.
 LureEval supports DSSE and tests it separately; portable static signature vectors

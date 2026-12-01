@@ -17,7 +17,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Dict, Iterable, List, Mapping, Sequence, Set, Tuple
 
-from .audit import LeakageAudit, audit_splits, jaccard, shingles
+from .audit import LeakageAudit, SimilarityBudget, audit_splits
 from .corpus import gate
 from .ingest.base import norm_key
 from .lineage import lineage_components
@@ -210,6 +210,9 @@ def cluster_records(
     if not records:
         raise ValueError("cannot cluster an empty corpus")
 
+    budget = SimilarityBudget()
+    budget.admit_records(records)
+
     dsu = _DisjointSet(len(records))
     family_owner: Dict[str, int] = {}
     family_unions = 0
@@ -219,18 +222,20 @@ def cluster_records(
         owner = family_owner.setdefault(family, index)
         family_unions += int(dsu.union(owner, index))
 
-    prepared = [shingles(record.text, shingle_size) for record in records]
+    prepared = [budget.prepare(record.text, shingle_size) for record in records]
     inverted: Dict[str, Set[int]] = defaultdict(set)
     candidate_pairs = 0
     similarity_unions = 0
     empty: Set[int] = set()
     for right_index, right_tokens in enumerate(prepared):
         candidates: Set[int] = set(empty) if not right_tokens else set()
+        budget.visit(len(candidates))
         for token in right_tokens:
+            budget.visit(len(inverted[token]))
             candidates.update(inverted[token])
         for left_index in sorted(candidates):
             candidate_pairs += 1
-            if jaccard(prepared[left_index], right_tokens) >= threshold:
+            if budget.compare(prepared[left_index], right_tokens) >= threshold:
                 similarity_unions += int(dsu.union(left_index, right_index))
         for token in right_tokens:
             inverted[token].add(right_index)

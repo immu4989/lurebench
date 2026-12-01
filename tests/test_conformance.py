@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -7,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
+from referencing import Registry, Resource
 
 from lurebench.cli import main
 from lurebench.conformance import (
@@ -44,13 +46,23 @@ def test_packaged_reference_suite_passes_every_case_and_published_schemas():
     ).validate(report)
 
     assert report["summary"] == {
-        "total": 12,
-        "passed": 12,
+        "total": 33,
+        "passed": 33,
         "failed": 0,
-        "accept_cases": 3,
-        "reject_cases": 9,
+        "accept_cases": 7,
+        "reject_cases": 26,
         "verdict": "pass",
     }
+    schemas = {kind: _load_json(Path(f"spec/lureeval-{kind}-v1.schema.json"))
+               for kind in ("receipt", "aggregate")}
+    registry = Registry().with_resources([
+        (schema["$id"], Resource.from_contents(schema)) for schema in schemas.values()
+    ])
+    for case in manifest["cases"]:
+        if case["expected"] == "accept":
+            Draft202012Validator(schemas[case["kind"]], registry=registry,
+                                 format_checker=FormatChecker()).validate(
+                                     _load_json(SUITE / case["artifact"]))
 
 
 def test_external_suite_hashes_every_case_before_parsing(tmp_path: Path):
@@ -61,6 +73,37 @@ def test_external_suite_hashes_every_case_before_parsing(tmp_path: Path):
 
     with pytest.raises(ValueError, match="artifact digest mismatch"):
         run_conformance_suite(copied)
+
+
+def test_historical_100_suite_keeps_exact_manifest_and_artifact_commitments(tmp_path):
+    copied = tmp_path / "historical-suite"
+    shutil.copytree(SUITE, copied)
+    manifest = _load_json(copied / "suite.json")
+    manifest["suite_version"] = "1.0.0"
+    manifest["cases"] = manifest["cases"][:12]
+    payload = (json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode()
+    # Historical source manifest, not a digest recalculated from new expectations.
+    assert hashlib.sha256(payload).hexdigest() == (
+        "bbe5f3a69ec7e30caa1c7d14368b93d5b47e6f3921c19cfe81a6a283d76336d3"
+    )
+    (copied / "suite.json").write_bytes(payload)
+    report = run_conformance_suite(copied)
+    assert report["suite"]["suite_version"] == "1.0.0"
+    assert report["summary"]["passed"] == 12
+    validate_conformance_report(report)
+    Draft202012Validator(_load_json(Path(
+        "spec/lureeval-conformance-report-v1.schema.json"))).validate(report)
+
+
+def test_conformance_generator_reproduces_all_packaged_bytes(tmp_path, monkeypatch):
+    from scripts import build_lureeval_conformance
+
+    monkeypatch.setattr(build_lureeval_conformance, "OUTPUT", tmp_path / "generated")
+    build_lureeval_conformance.build()
+    actual = {p.relative_to(tmp_path / "generated"): p.read_bytes()
+              for p in (tmp_path / "generated").rglob("*.json")}
+    expected = {p.relative_to(SUITE): p.read_bytes() for p in SUITE.rglob("*.json")}
+    assert actual == expected
 
 
 def test_external_suite_refuses_symlinked_artifacts(tmp_path: Path):
@@ -109,7 +152,7 @@ def test_conformance_cli_creates_private_report_and_never_overwrites(
 ):
     report = tmp_path / "report.json"
     assert main(["conformance", "--out", str(report)]) == 0
-    assert "12/12 cases passed" in capsys.readouterr().out
+    assert "33/33 cases passed" in capsys.readouterr().out
     assert os.stat(report).st_mode & 0o777 == 0o600
 
     original = report.read_bytes()

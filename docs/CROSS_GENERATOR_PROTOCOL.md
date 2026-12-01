@@ -33,14 +33,52 @@ no new lures. The default policy is a source-branch change, not PyPI 0.11.0.
 4. Validate every fold has both classes in training and evaluation **before any
    training starts**. Sort fold records by ID for order-invariant input to the
    trainer. Invalid or missing scores fail; no missing value becomes benign.
+5. Before any fold trains, reject any cross-partition normalized-text overlap.
+   Profile `lower-whitespace-v1` applies Python Unicode lowercase, collapses
+   whitespace runs to an ASCII space and strips surrounding whitespace. Exact
+   resulting strings are compared, without hash-collision assumptions. This is
+   not casefolding, Unicode normalization, paraphrase or homoglyph detection.
+   No record is silently dropped, reassigned or deduplicated. Repair/review the
+   corpus separately and document any changed experiment rather than retrying
+   split parameters until an attractive result appears.
 
 The report gives split mode, train/test sizes, component counts, and declared
-component overlap. Hash allocation is approximately 1/k, not an exact class
+component overlap, normalized-text profile and the count of distinct overlapping
+normalized strings (not record pairs). Hash allocation is approximately 1/k, not an exact class
 balance guarantee. Small or heavily connected corpora can fail. Do not search
 different split controls until performance looks favorable. Add independently
 collected data or preregister a changed design, then report that change.
 
+Input admission is bounded to 50,000 records, 8,388,608 total source-text Unicode
+characters, 64 generators and 1,000,000 record-by-generator fold considerations.
+Text must be a nonempty string after normalization. Exceeding a limit refuses
+the whole run before training; these are work bounds, not an OS memory or training
+time guarantee. Within-partition duplicates are retained and may still distort
+metrics. A zero overlap count does not establish independent observations.
+
+This guard follows the separation of training and evaluation data discussed in
+[scikit-learn's cross-validation guidance](https://scikit-learn.org/stable/modules/cross_validation.html).
+It does not establish a validated agency evaluation design or remove unknown
+pretraining exposure. Historical reports below predate this added text guard;
+their retained numbers and files have not been replaced.
+
 ## Historical reproduction and limits
+
+### Mutable detector integrations
+
+All input records are validated and detached before callbacks. Each fold's
+training and scoring callbacks receive separate copies, including nested
+metadata. Targets and fold accounting are computed from the evaluator's retained
+records, not callback-mutated objects; mutations or exceptions cannot ordinarily
+rewrite the caller's records or poison later folds. Schema-external attributes
+and subclass identity are not retained.
+
+This follows the existing harness's ordinary object-isolation contract. It is
+**not** an in-process security boundary, an atomic snapshot of concurrently
+changing caller data or label withholding: the existing scoring adapter still
+receives a complete Lure record. Run only trusted adapters, review their data
+access, and use the separate label-withheld handoff for externally scored tests.
+Independent review is still required before interpreting experimental metrics.
 
 ### Local paired-corpus check, 2026-09-29
 
@@ -75,11 +113,13 @@ hashes are local observations, not authenticated loaded-code attestations.
 
 `--split-mode legacy_index` retains the previous every-kth-human test slice,
 training on all other-generator AI and testing all held-out-generator AI. It
-reports declared-family overlap but does not remove it. It is only a historical
+reports declared-family and normalized-text overlap but does not remove either.
+It is only a historical
 comparison, not the new default or evidence of unseen-family generalization.
 Existing result tables and frozen corpus shards are not silently overwritten.
 
-The stricter split handles **declared** ancestry only. It does not discover
+The stricter split handles **declared** ancestry and the specified normalized-text
+equality only. It does not discover
 unannotated paraphrases, pretraining contamination, common campaigns, or source
 artifacts; use lexical audits and provenance review too. Components need not be
 statistically independent, and folds reuse data. AUC has no selected decision

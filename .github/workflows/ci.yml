@@ -34,9 +34,20 @@ jobs:
         run: uv run --frozen ruff check lurebench tests scripts
       - name: Tests
         run: uv run --frozen pytest -q
+      - name: Generated JSON and cache-history properties (synthetic only)
+        if: matrix.python-version == '3.12'
+        run: >-
+          uv run --frozen --with hypothesis==6.170.15 --with sortedcontainers==2.4.0
+          pytest -q tests/test_json_properties.py tests/test_cache_properties.py
       - name: Check checkpoint parser against Safetensors reference reader
         if: matrix.python-version == '3.12'
         run: uv run --frozen --with safetensors==0.8.0 pytest -q tests/test_checkpoint_reference.py
+      - name: Check probability bridge against pinned Inspect without model calls
+        if: matrix.python-version == '3.12'
+        run: uv run --frozen --with inspect-ai==0.3.291 pytest -q tests/test_inspect_reference.py
+      - name: Check binomial numerics against pinned SciPy and Decimal references
+        if: matrix.python-version == '3.12'
+        run: uv run --frozen --with scipy==1.18.0 pytest -q tests/test_binomial_numerics.py
       - name: Verify packaged authority reference evidence
         run: uv run --frozen lurebench mandate-selftest
       - name: Run packaged LureEval semantic conformance
@@ -46,7 +57,24 @@ jobs:
           --out "${RUNNER_TEMP}/lureeval-conformance-report.json"
       - name: Build distributions
         if: matrix.python-version == '3.12'
-        run: uv build
+        run: >-
+          python scripts/build_locked.py
+          --work-dir "${{ runner.temp }}/locked-build" --out-dir dist
+      - name: Retain build inventory and stage evidence
+        if: always() && matrix.python-version == '3.12'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: lurebench-locked-build-ci
+          path: |
+            ${{ runner.temp }}/locked-build/*.json
+            ${{ runner.temp }}/locked-build/*.txt
+            ${{ runner.temp }}/locked-build/*.in
+            ${{ runner.temp }}/locked-build/*.toml
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Check complete wheel integrity and installation profile
+        if: matrix.python-version == '3.12'
+        run: uv run --frozen python scripts/check_wheel_integrity.py dist/*.whl --package lurebench
       - name: Check packaged authority code and evidence
         if: matrix.python-version == '3.12'
         run: uv run --frozen python scripts/check_mandate_wheel.py dist/*.whl --package lurebench

@@ -2,6 +2,136 @@
 
 ## Unreleased
 
+- Isolate cross-generator training/scoring callbacks from caller records and
+  later folds using validated nested copies and retained reference targets.
+  Mutation and failure regressions cover both split modes. This is ordinary
+  object isolation, not a sandbox, label withholding or verified execution.
+
+- Refuse normalized training/test text overlap in every lineage-disjoint
+  cross-generator fold before any training. Bound input/fold work; preserve all
+  records and report distinct-text overlap in explicit historical mode. This
+  narrow equality rule does not establish semantic or pretraining independence.
+
+- Add source-reconstructed development regression comparisons with every case,
+  abstention transition, class breakdown and exact input binding retained.
+  New failures cannot disappear into net improvement; read-only replay preserves
+  candidate failure exit codes. No significance or deployment-approval claims.
+
+- Reject explicitly marked development regression cases and non-approved review
+  declarations before calibration scoring, without filtering records or replacing
+  existing output. This metadata guard does not authenticate labels or establish
+  independent validation; missing/null legacy review remains permitted.
+
+- Add offline development regression plans, complete external-prediction checks,
+  failure-preserving reports and read-only replay, with bounded provenance
+  declarations, schemas and a synthetic tutorial. Abstentions fail expectations;
+  explicitly marked regression cases cannot enter either corpus builder.
+  These checks do not establish held-out accuracy or authenticated labels.
+
+- Add read-only offline dependency-audit replay: reconstruct declared marker
+  selection, exact report coverage, findings and status; reject altered snapshots
+  and rehashed false summaries. Preserve known findings and explicitly distinguish
+  retained consistency from advisory freshness, issuer authentication and safety.
+
+- Audit declared build-tool pins separately from runtime dependencies, with
+  shared build-profile validation, exact advisory-report coverage and retained
+  source snapshots. Independent CI jobs preserve findings and failure diagnostics;
+  clean build results do not waive runtime findings or establish compliance.
+
+- Build deliverable distributions with a separate hash-pinned tool environment,
+  exact installed-tool reconciliation, retained failure diagnostics and artifact
+  gates before copying outputs. Include build requirements in source archives;
+  runtime lock/SBOM coverage does not include build-tool coverage.
+
+- Parse release identity as TOML and require unambiguous package, citation,
+  README and changelog versions. Reject duplicate/reassigned declarations,
+  dynamic identity and malformed stable tags without importing package code.
+
+- Verify every wheel member against its SHA-256 RECORD entry and reject unexpected
+  install locations, stale Python sources, ambiguous paths and inconsistent
+  identity/entry-point metadata before release authority or installation.
+  This narrow pure-Python profile complements source matching and does not
+  authenticate publishers or establish a SLSA level.
+
+- Add an offline, pinned-exporter CycloneDX lock projection with exact package
+  and dependency-edge reconciliation, retained failure evidence, read-only replay
+  and separate official-schema verification. Universal lock coverage is not an
+  installed-product SBOM, vulnerability clearance or government compliance claim.
+
+- Add optional pinned Hypothesis properties for JSON representation/node budgets
+  and generated cache mutation/flush/restart histories. Synthetic CI checks shrink
+  failures into reproducible examples; normal tests retain permanent regressions.
+  No runtime dependency, paid call or exhaustive-fuzzing claim is introduced.
+
+- Reject escaped unpaired Unicode surrogates in strict JSON before canonical
+  UTF-8 encoding, while preserving valid pairs and unnormalized Unicode. Duplicate
+  key errors no longer echo private field names. Eight reproduced regressions
+  and three positive round-trip cases cover the producer/consumer mismatch.
+
+- Add a narrow installed-wheel offline core matrix for Linux, macOS and Windows
+  on Python 3.11–3.13, with isolated stdlib-only checks, exact import origins and
+  retained diagnostics. Configured coverage is not a claim of remote execution,
+  full-platform support, Windows ACL validation or deployment readiness.
+
+- Require exact dependency-audit inventory coverage using pinned PyPA marker and
+  version parsing. Missing packages, substituted versions and unrelated replacements
+  now produce incomplete evidence, never a clean audit. Retain selected inventory,
+  coverage diagnostics and hashes; preserve all known vulnerability findings.
+
+- Add offline label-withheld evaluator handoffs with a private retained mapping
+  secret, fresh opaque IDs, source-order-independent shared requests, explicit
+  positive-class semantics and strict complete response rejoining into existing
+  replay caches. Include read-only reconstruction, private non-overwriting output,
+  three schemas and a synthetic no-model demo. Message text is unredacted; this
+  is not anonymization, trusted preregistration or a sequestered blind testbed.
+
+- Correct nonzero-event confidence inversion when `1 - confidence` rounds to one.
+  Use direct/log survival tails, adjacent-float bisection and overflow-safe
+  zero-event sample planning. Add Decimal/SciPy reference cases, strict policy
+  regressions and installed dependency-free checks. Old extreme-confidence
+  evidence must be recomputed, not silently relabelled as verified.
+
+- Add explicit repeated-trial preparation, complete-grid accounting and read-only
+  replay. Retain errors, abstentions and pending work without text-keyed collapse;
+  report observed decisions and exhaustively tested pending-completion bounds,
+  not future-performance estimates. Include private non-overwriting artifacts,
+  three schemas, a synthetic failure-preserving tutorial and bounded intake.
+
+- Add offline conversion and read-only replay for an explicitly declared Inspect
+  AI 0.3.291 probability profile. Require complete one-epoch exact-ID/text coverage,
+  reject errors/edits/unsupported score meanings, verify identity reductions, and
+  reuse strict prediction admission. Include SDK-reference tests, synthetic fixtures,
+  a declaration schema and installed standard-library-only verification.
+
+- Add a read-only, all-extras locked dependency advisory runner and separate
+  Python 3.11–3.13 CI workflow. Retain raw reports and hashed inputs, distinguish
+  incomplete audits from known findings, and do not suppress unpatched optional
+  dependency advisories. See docs/DEPENDENCY_AUDIT.md for scope and local results.
+
+- Extend the portable LureEval semantic suite to 1.1.0 (33 cases), preserving all
+  original 1.0.0 vector bytes and historical report/suite support. Add deterministic
+  generator reproduction, historical manifest pinning, installed stdlib conformance
+  checks, and exact wheel-byte checks for the suite and its schemas.
+
+- Reject internally contradictory LureEval receipts/aggregates: labeled routing
+  populations must fit total routes, source/risk slices cannot exceed their
+  population, rates cannot be booleans, and gate verdicts must agree with failed
+  checks. Malformed enum/numeric inputs raise controlled errors; schema errors
+  no longer echo unexpected private field names. Valid v1 outputs are unchanged.
+
+- Bound split leakage audits and core-v2 lexical clustering by record/text,
+  shingle, candidate-posting, comparison and set-work budgets. Audit finding
+  limits fail without a partial report; accepted inputs retain the existing
+  similarity rules. Audit CLI input sizes are bounded and `--out` now creates
+  a private non-overwriting report. Large formerly accepted inputs may require
+  a separately reviewed scalable workflow; no corpus is silently sampled.
+
+- Add offline external prediction preparation, strict complete-score import and
+  byte-exact reproduction. New private caches retain explicit abstentions and
+  bind exact inputs; duplicate IDs, pending/error rows and conflicting outcomes
+  for identical text reject before output. Include a JSON Schema, synthetic
+  comparison tutorial and community research roadmap; simplify README navigation.
+
 - OCI adapters create and verify a uniquely owned container before attachment,
   then verify ownership, force-remove its exact ID and confirm absence on close.
   Daemon control budgets, uncertain-creation recovery, primary-error preservation

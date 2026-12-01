@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/immu4989/lurebench/spec/trial-outcomes-v1.schema.json",
+  "title": "LureBench repeated-trial outcomes",
+  "description": "Every scheduled record/trial slot must occur once, including explicit pending, abstained and error states. Runtime checks complete grid and exact plan/text bindings.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "plan_sha256",
+    "outcomes"
+  ],
+  "properties": {
+    "schema": {
+      "const": "lurebench-trial-outcomes-v1"
+    },
+    "plan_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "outcomes": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 50000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "text_sha256",
+          "trial",
+          "status",
+          "score",
+          "error_code"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "text_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "trial": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "status": {
+            "enum": [
+              "scored",
+              "abstained",
+              "error",
+              "pending"
+            ]
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "error_code": {
+            "enum": [
+              "timeout",
+              "invalid_output",
+              "unavailable",
+              "other",
+              null
+            ]
+          }
+        },
+        "oneOf": [
+          {
+            "properties": {
+              "status": {
+                "const": "scored"
+              },
+              "score": {
+                "type": "number"
+              },
+              "error_code": {
+                "type": "null"
+              }
+            }
+          },
+          {
+            "properties": {
+              "status": {
+                "enum": [
+                  "abstained",
+                  "pending"
+                ]
+              },
+              "score": {
+                "type": "null"
+              },
+              "error_code": {
+                "type": "null"
+              }
+            }
+          },
+          {
+            "properties": {
+              "status": {
+                "const": "error"
+              },
+              "score": {
+                "type": "null"
+              },
+              "error_code": {
+                "enum": [
+                  "timeout",
+                  "invalid_output",
+                  "unavailable",
+                  "other"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

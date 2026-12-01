@@ -1,0 +1,132 @@
+{
+  "version": 2,
+  "status": "success",
+  "eval": {
+    "eval_id": "synthetic-eval",
+    "run_id": "synthetic-run",
+    "created": "2026-11-19T00:00:00+00:00",
+    "task": "synthetic_probability_fixture",
+    "task_id": "",
+    "task_version": 0,
+    "task_attribs": {},
+    "task_args": {},
+    "task_args_passed": {},
+    "solver_args_passed": {},
+    "dataset": {
+      "samples": 2,
+      "sample_ids": [
+        "synthetic-1",
+        "synthetic-2"
+      ]
+    },
+    "model": "synthetic/no-model-executed",
+    "model_generate_config": {},
+    "model_args": {},
+    "config": {
+      "epochs": 1,
+      "retry_on_error": 0
+    },
+    "packages": {
+      "inspect_ai": "0.3.291"
+    },
+    "metadata": {
+      "lurebench": {
+        "schema": "lurebench-inspect-probability-v1",
+        "task": "fraud",
+        "scorer": "fraud_probability",
+        "score_semantics": "positive_class_probability",
+        "dataset_sha256": "ef384a83835626ef3f41017d09b562ab09c353ab33848b5b248ac8f5cd8f40d4"
+      },
+      "synthetic": true
+    }
+  },
+  "plan": {
+    "name": "plan",
+    "steps": [],
+    "config": {}
+  },
+  "results": {
+    "total_samples": 2,
+    "completed_samples": 2,
+    "scores": [
+      {
+        "name": "fraud_probability",
+        "scorer": "fraud_probability",
+        "scored_samples": 2,
+        "unscored_samples": 0,
+        "params": {},
+        "metrics": {}
+      }
+    ]
+  },
+  "stats": {
+    "started_at": "",
+    "completed_at": "",
+    "model_usage": {},
+    "role_usage": {},
+    "connection_limit_history": []
+  },
+  "invalidated": false,
+  "total_samples": 2,
+  "tags": [],
+  "metadata": {
+    "lurebench": {
+      "schema": "lurebench-inspect-probability-v1",
+      "task": "fraud",
+      "scorer": "fraud_probability",
+      "score_semantics": "positive_class_probability",
+      "dataset_sha256": "ef384a83835626ef3f41017d09b562ab09c353ab33848b5b248ac8f5cd8f40d4"
+    },
+    "synthetic": true
+  },
+  "samples": [
+    {
+      "id": "synthetic-1",
+      "epoch": 1,
+      "input": "Synthetic test: verify the invoice at <<link>>.",
+      "target": "1",
+      "messages": [],
+      "output": {
+        "model": "",
+        "choices": [],
+        "completion": ""
+      },
+      "scores": {
+        "fraud_probability": {
+          "value": 0.8,
+          "history": []
+        }
+      },
+      "metadata": {},
+      "store": {},
+      "events": [],
+      "model_usage": {},
+      "role_usage": {},
+      "attachments": {}
+    },
+    {
+      "id": "synthetic-2",
+      "epoch": 1,
+      "input": "Synthetic test: the library meeting is tomorrow.",
+      "target": "0",
+      "messages": [],
+      "output": {
+        "model": "",
+        "choices": [],
+        "completion": ""
+      },
+      "scores": {
+        "fraud_probability": {
+          "value": 0.2,
+          "history": []
+        }
+      },
+      "metadata": {},
+      "store": {},
+      "events": [],
+      "model_usage": {},
+      "role_usage": {},
+      "attachments": {}
+    }
+  ]
+}

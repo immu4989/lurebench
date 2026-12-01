@@ -20,8 +20,16 @@ def source_and_members(tmp_path, request):
         "conformance/luremandate-v1/verification.json": b'{"evidence":true}\n',
     }
     if package == "lurebench":
+        source["spec/external-predictions-v1.schema.json"] = b'{"predictions":true}\n'
+        source["spec/inspect-probability-profile-v1.schema.json"] = b'{"inspect":true}\n'
+        for name in ("request", "response", "private-plan"):
+            source[f"spec/label-withheld-{name}-v1.schema.json"] = b'{"handoff":true}\n'
+        for name in ("plan", "outcomes", "report"):
+            source[f"spec/trial-{name}-v1.schema.json"] = b'{"trials":true}\n'
         source["spec/detector-uncertainty-v1.schema.json"] = b'{"uncertainty":true}\n'
         source["spec/decision-policy-v3.schema.json"] = b'{"binding":true}\n'
+        source["spec/lureeval-receipt-v1.schema.json"] = b'{"receipt":true}\n'
+        source["conformance/lureeval-v1/suite.json"] = b'{"suite":true}\n'
     members = {}
     for relative, payload in source.items():
         path = root / relative
@@ -51,7 +59,7 @@ def wheel_at(path, members):
 def test_exact_code_schema_and_corpus_are_required(tmp_path, source_and_members):
     package, root, members = source_and_members
     wheel = wheel_at(tmp_path / "package.whl", members)
-    assert contract.verify(wheel, root, package) == (5 if package == "lurebench" else 3)
+    assert contract.verify(wheel, root, package) == (15 if package == "lurebench" else 3)
 
 
 def test_nested_python_modules_must_ship_exactly(tmp_path, source_and_members):
@@ -67,16 +75,32 @@ def test_nested_python_modules_must_ship_exactly(tmp_path, source_and_members):
         contract.verify(wheel_at(tmp_path / "stale.whl", members), root, package)
     members[relative] = source.read_bytes()
     assert contract.verify(wheel_at(tmp_path / "complete.whl", members), root, package) == (
-        6 if package == "lurebench" else 4
+        16 if package == "lurebench" else 4
     )
 
 
-@pytest.mark.parametrize("schema", ["detector-uncertainty-v1", "decision-policy-v3"])
-def test_uncertainty_schema_is_required_and_exact(tmp_path, source_and_members, schema):
+@pytest.mark.parametrize("source_and_members", ["lurebench"], indirect=True)
+@pytest.mark.parametrize("schema", [
+    "detector-uncertainty-v1", "decision-policy-v3", "external-predictions-v1", "lureeval-receipt-v1",
+    "inspect-probability-profile-v1",
+    "trial-plan-v1", "trial-outcomes-v1", "trial-report-v1",
+    "label-withheld-request-v1", "label-withheld-response-v1", "label-withheld-private-plan-v1",
+])
+def test_additional_schema_is_required_and_exact(tmp_path, source_and_members, schema):
     package, root, members = source_and_members
-    if package != "lurebench":
-        return  # This additional schema belongs to the producer package only.
     name = f"lurebench/spec/{schema}.schema.json"
+    del members[name]
+    with pytest.raises(ValueError, match="missing"):
+        contract.verify(wheel_at(tmp_path / "missing.whl", members), root, package)
+    members[name] = b"{}"
+    with pytest.raises(ValueError, match="stale"):
+        contract.verify(wheel_at(tmp_path / "stale.whl", members), root, package)
+
+
+@pytest.mark.parametrize("source_and_members", ["lurebench"], indirect=True)
+def test_lureeval_suite_is_required_and_exact(tmp_path, source_and_members):
+    package, root, members = source_and_members
+    name = "lurebench/conformance_data/lureeval-v1/suite.json"
     del members[name]
     with pytest.raises(ValueError, match="missing"):
         contract.verify(wheel_at(tmp_path / "missing.whl", members), root, package)

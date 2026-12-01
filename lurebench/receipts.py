@@ -90,7 +90,7 @@ def loads_strict_json(payload: bytes, *, max_nodes: int = MAX_JSON_NODES) -> Any
         result: Dict[str, Any] = {}
         for key, value in pairs:
             if key in result:
-                raise ValueError(f"duplicate JSON object key: {key}")
+                raise ValueError("duplicate JSON object key")
             result[key] = value
         return result
 
@@ -100,7 +100,7 @@ def loads_strict_json(payload: bytes, *, max_nodes: int = MAX_JSON_NODES) -> Any
     try:
         text = payload.decode("utf-8")
         check_json_structure(text, max_nodes=max_nodes)
-        return json.loads(
+        value = json.loads(
             text,
             object_pairs_hook=object_no_duplicates,
             parse_constant=reject_constant,
@@ -108,6 +108,20 @@ def loads_strict_json(payload: bytes, *, max_nodes: int = MAX_JSON_NODES) -> Any
         )
     except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         raise ValueError("artifact is not strict UTF-8 JSON") from exc
+    # Escaped pairs decode to a scalar. Lone surrogates remain Python strings
+    # but cannot round-trip through the UTF-8 encoding committed by receipts.
+    pending = [value]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, str):
+            if any(0xD800 <= ord(char) <= 0xDFFF for char in item):
+                raise ValueError("JSON contains an unpaired Unicode surrogate")
+        elif isinstance(item, dict):
+            pending.extend(item)
+            pending.extend(item.values())
+        elif isinstance(item, list):
+            pending.extend(item)
+    return value
 
 
 def canonical_json(value: Mapping[str, Any]) -> bytes:
@@ -166,7 +180,7 @@ def _object(
     if missing:
         raise ValueError(f"{field} is missing: {', '.join(sorted(missing))}")
     if extra:
-        raise ValueError(f"{field} has unsupported fields: {', '.join(sorted(extra))}")
+        raise ValueError(f"{field} has unsupported fields: {len(extra)} unexpected")
     return value
 
 
@@ -183,8 +197,12 @@ def _probability(value: Any, field: str, *, nullable: bool = False) -> Optional[
         return None
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{field} must be a probability")
+    # Compare before conversion: an arbitrarily large JSON integer must produce
+    # the same controlled validation error as an ordinary out-of-range number.
+    if not 0 <= value <= 1:
+        raise ValueError(f"{field} must be finite and between zero and one")
     result = float(value)
-    if not math.isfinite(result) or result < 0 or result > 1:
+    if not math.isfinite(result):
         raise ValueError(f"{field} must be finite and between zero and one")
     return result
 
@@ -318,7 +336,7 @@ def _validate_protocol(value: Any) -> Tuple[float, int]:
         raise ValueError("unsupported LureEval metrics method")
     if protocol["confidence_scope"] != CONFIDENCE_SCOPE:
         raise ValueError("unsupported LureEval confidence scope")
-    if protocol["sampling"] not in {
+    if not isinstance(protocol["sampling"], str) or protocol["sampling"] not in {
         "complete_population",
         "consecutive_sample",
         "random_sample",
@@ -383,7 +401,9 @@ def _validate_cohort(value: Any) -> None:
             "gate_sha256",
         ),
     )
-    if cohort["source_type"] not in {"shadow_inbox", "microsoft_defender_export"}:
+    if not isinstance(cohort["source_type"], str) or cohort["source_type"] not in {
+        "shadow_inbox", "microsoft_defender_export",
+    }:
         raise ValueError("unsupported cohort source_type")
     _parse_timestamp(cohort["run_generated_at"], "predicate.cohort.run_generated_at")
     processed = _integer(
@@ -410,6 +430,14 @@ def _validate_cohort(value: Any) -> None:
     _safe_identifier(cohort["plan_id"], "predicate.cohort.plan_id")
 
 
+def _validate_routing_population(routed: int, processed: int, confusion: Mapping[str, int]) -> None:
+    """Labeled routed/non-routed cases must fit inside their full populations."""
+    labeled_routed = confusion["true_positive"] + confusion["false_positive"]
+    labeled_not_routed = confusion["true_negative"] + confusion["false_negative"]
+    if routed < labeled_routed or processed - routed < labeled_not_routed:
+        raise ValueError("routing counts contradict the labeled confusion population")
+
+
 def _validate_outcome(value: Any, confidence: float, cohort: Mapping[str, Any]) -> None:
     outcome = _object(
         value,
@@ -430,6 +458,7 @@ def _validate_outcome(value: Any, confidence: float, cohort: Mapping[str, Any]) 
         "predicate.outcome.routing.routed_count",
         maximum=cohort["processed_count"],
     )
+    _validate_routing_population(routed, cohort["processed_count"], confusion)
     _probability(routing["routed_rate"], "predicate.outcome.routing.routed_rate", nullable=True)
     if routing["routed_rate"] != _ratio(routed, cohort["processed_count"]):
         raise ValueError("routing rate does not match routed and processed counts")
@@ -458,6 +487,8 @@ def _validate_outcome(value: Any, confidence: float, cohort: Mapping[str, Any]) 
         "predicate.outcome.resilience.defense_recovery_count",
         maximum=evasions,
     )
+    for key in ("evasion_rate", "recovery_rate_among_evasions"):
+        _probability(resilience[key], f"predicate.outcome.resilience.{key}", nullable=True)
     if resilience["evasion_rate"] != _ratio(evasions, eligible):
         raise ValueError("resilience evasion_rate is inconsistent")
     if resilience["recovery_rate_among_evasions"] != _ratio(recoveries, evasions):
@@ -467,7 +498,9 @@ def _validate_outcome(value: Any, confidence: float, cohort: Mapping[str, Any]) 
         "predicate.outcome.pilot_gate",
         required=("verdict", "failed_checks"),
     )
-    if gate["verdict"] not in {"pass", "fail", "insufficient_evidence"}:
+    if not isinstance(gate["verdict"], str) or gate["verdict"] not in {
+        "pass", "fail", "insufficient_evidence",
+    }:
         raise ValueError("unsupported Pilot Gate verdict")
     if not isinstance(gate["failed_checks"], list) or any(
         not isinstance(item, str) or not _SAFE_ID.fullmatch(item) for item in gate["failed_checks"]
@@ -475,25 +508,34 @@ def _validate_outcome(value: Any, confidence: float, cohort: Mapping[str, Any]) 
         raise ValueError("pilot_gate.failed_checks must contain safe identifiers")
     if len(gate["failed_checks"]) != len(set(gate["failed_checks"])):
         raise ValueError("pilot_gate.failed_checks must be unique")
+    if (gate["verdict"] == "pass") != (not gate["failed_checks"]):
+        raise ValueError("pilot_gate verdict contradicts its failed_checks")
 
 
-def _validate_slices(value: Any, minimum: int, suppressed_count: int) -> None:
+def _validate_slices(value: Any, minimum: int, suppressed_count: int, processed: int) -> None:
     if not isinstance(value, list) or len(value) > MAX_SLICES:
         raise ValueError(f"predicate.slices must contain at most {MAX_SLICES} entries")
     identities: set[Tuple[str, str]] = set()
+    partition_counts = {"source_type": 0, "risk_tier": 0}
     for index, raw in enumerate(value):
         item = _object(raw, f"predicate.slices[{index}]", required=("dimension", "value", "count"))
-        if item["dimension"] not in {"source_type", "risk_tier", "evidence_code"}:
+        if not isinstance(item["dimension"], str) or item["dimension"] not in {
+            "source_type", "risk_tier", "evidence_code",
+        }:
             raise ValueError("unsupported slice dimension")
         if not isinstance(item["value"], str) or not _SLICE_VALUE.fullmatch(item["value"]):
             raise ValueError(f"predicate.slices[{index}].value is not allowlisted text")
-        count = _integer(item["count"], f"predicate.slices[{index}].count")
+        count = _integer(item["count"], f"predicate.slices[{index}].count", maximum=processed)
         if count < minimum:
             raise ValueError("published slice counts must meet minimum_slice_count")
         identity = (item["dimension"], item["value"])
         if identity in identities:
             raise ValueError("slice dimension/value pairs must be unique")
         identities.add(identity)
+        if item["dimension"] in partition_counts:
+            partition_counts[item["dimension"]] += count
+            if partition_counts[item["dimension"]] > processed:
+                raise ValueError("published partition slice counts exceed the processed population")
     if suppressed_count < 0:
         raise ValueError("suppressed_slice_count cannot be negative")
 
@@ -565,7 +607,7 @@ def validate_receipt_statement(statement: Mapping[str, Any]) -> None:
     ):
         raise ValueError("receipt cannot predate its source run")
     _validate_outcome(predicate["outcome"], confidence, predicate["cohort"])
-    _validate_slices(predicate["slices"], minimum, suppressed)
+    _validate_slices(predicate["slices"], minimum, suppressed, predicate["cohort"]["processed_count"])
     if predicate["limitations"] != list(_LIMITATIONS):
         raise ValueError("receipt limitations are not the LureEval v1 boundary")
     boundary = predicate["interpretation_boundary"]
@@ -1039,6 +1081,8 @@ def validate_aggregate_statement(statement: Mapping[str, Any]) -> None:
     routed = _integer(
         routing["routed_count"], "predicate.pooled.routing.routed_count", maximum=processed
     )
+    _validate_routing_population(routed, processed, confusion)
+    _probability(routing["routed_rate"], "predicate.pooled.routing.routed_rate", nullable=True)
     if routing["routed_rate"] != _ratio(routed, processed):
         raise ValueError("pooled routed_rate is inconsistent")
     resilience = _object(
@@ -1066,12 +1110,14 @@ def validate_aggregate_statement(statement: Mapping[str, Any]) -> None:
         "predicate.pooled.resilience.defense_recovery_count",
         maximum=evasions,
     )
+    for key in ("evasion_rate", "recovery_rate_among_evasions"):
+        _probability(resilience[key], f"predicate.pooled.resilience.{key}", nullable=True)
     if resilience["evasion_rate"] != _ratio(evasions, eligible):
         raise ValueError("pooled evasion_rate is inconsistent")
     if resilience["recovery_rate_among_evasions"] != _ratio(recoveries, evasions):
         raise ValueError("pooled recovery rate is inconsistent")
     suppressed = _integer(predicate["suppressed_slice_count"], "predicate.suppressed_slice_count")
-    _validate_slices(predicate["slices"], minimum, suppressed)
+    _validate_slices(predicate["slices"], minimum, suppressed, processed)
     points = predicate["receipt_points"]
     if not isinstance(points, list) or len(points) != source_count:
         raise ValueError("receipt_points must contain one entry per source receipt")

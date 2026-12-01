@@ -18,11 +18,32 @@ A v1 receipt is an in-toto Statement whose predicate contains:
 - aggregate routing/resilience outcomes and a Pilot Gate result;
 - optional slices only when every reported cell meets the declared minimum size.
 
-The semantic validator uses exact field allowlists. Source paths, message content,
-subjects, addresses, message IDs, case IDs, URLs, attachment names, raw message
-hashes, and per-message scores are prohibited anywhere in the receipt. A schema
-alone cannot express all of those cross-field rules, so `lurebench verify-receipt`
-runs both JSON Schema-shape checks and strict semantic recomputation.
+The semantic validator uses exact field allowlists, excluding fields for source
+paths, message content, subjects, addresses, message IDs, case IDs, URLs,
+attachment names, raw message hashes and per-message scores. This is not a
+sensitive-content detector: do not put private data in allowed labels, identifiers
+or interpretation text. A schema alone cannot express all cross-field rules;
+`lurebench verify-receipt` applies shape/type checks and semantic recomputation
+in Python. The published JSON Schemas support independent implementations.
+
+### Population consistency (unreleased hardening)
+
+For both individual and pooled evidence, labeled routed cases (`TP + FP`) cannot
+exceed all routed cases, and labeled non-routed cases (`TN + FN`) cannot exceed
+the remaining processed population. Unlabeled/uncertain cases may fall on either
+side; they are not implicitly treated as negative outcomes. Routing and resilience
+rates must be numeric or null as appropriate, never booleans equated to zero/one.
+
+Every published slice must fit the processed population. `source_type` and
+`risk_tier` are partitions, so their published counts cannot sum above that
+population; suppressed cells mean the sums need not equal it. `evidence_code`
+slices may overlap. A `pass` gate has no failed checks; `fail` and
+`insufficient_evidence` must identify at least one failed check. These are
+necessary consistency checks, not reconstruction of the private plan or evidence.
+
+These changes reject previously tolerated inconsistent inputs without changing
+valid producer-generated v1 formats. Error messages do not echo unexpected field
+names; malformed enum containers and numeric overflow yield controlled rejection.
 
 ## Authenticate a receipt
 

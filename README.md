@@ -14,6 +14,10 @@ One schema. Three evaluation regimes. Honest answers about what survives deploym
 ![Python](https://img.shields.io/badge/python-3.11%2B-1baf7a)
 ![Generators](https://img.shields.io/badge/generators-DeepSeek_·_GLM_·_Mistral-eda100)
 ![LureEval conformance](https://img.shields.io/badge/LureEval_conformance-12%2F12-1baf7a)
+
+<details>
+<summary>Advanced assurance profiles</summary>
+
 ![LureBoundary](https://img.shields.io/badge/LureBoundary-14_safe_trajectories-7b61ff)
 ![LureInvariant](https://img.shields.io/badge/LureInvariant-graph_·_temporal_·_tri--state-7b61ff)
 ![LurePermit](https://img.shields.io/badge/LurePermit-21_offline_·_15_stateful-7b61ff)
@@ -25,12 +29,37 @@ One schema. Three evaluation regimes. Honest answers about what survives deploym
 ![LureChannel](https://img.shields.io/badge/LureChannel-cross--run_canary_flows-7b61ff)
 ![LureMandate](https://img.shields.io/badge/LureMandate-exact_approval_·_dual_control_·_anti--replay-7b61ff)
 ![Agent assurance](https://img.shields.io/badge/agent_assurance-OCI_·_coverage_·_delegation_·_IR-7b61ff)
+
+</details>
+
 ![Status](https://img.shields.io/badge/status-research_pilot-e34948)
 [![Code of Conduct](https://img.shields.io/badge/code%20of%20conduct-Contributor%20Covenant-5c6470)](CODE_OF_CONDUCT.md)
 [![Security policy](https://img.shields.io/badge/security-policy-5c6470)](SECURITY.md)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21631777.svg)](https://doi.org/10.5281/zenodo.21631777)
 
 </div>
+
+## Start with your problem
+
+| What you need | Start here |
+|---|---|
+| Compare predictions from your private detector, without sharing messages or calling a provider | [Bring your own predictions — offline tutorial](docs/EXTERNAL_PREDICTIONS.md) **(unreleased)** |
+| Run a baseline benchmark without API keys | [Quickstart](#quickstart) |
+| Compare a model upgrade while retaining abstentions and related-message families | [Paired comparisons and grouped uncertainty](docs/PAIRED_COMPARISON.md) **(unreleased)** |
+| Test agent authorization boundaries | [Permit scenarios and limitations](docs/LUREPERMIT_LURERANGE.md) |
+| Contribute a useful case or integration | [Research priorities and community roadmap](docs/COMMUNITY_RESEARCH_ROADMAP.md) |
+| Keep synthetic development failures reproducible without mixing them into held-out splits | [Offline regression cases and contribution workflow](docs/COMMUNITY_RESEARCH_ROADMAP.md#development-regression-cases-unreleased) **(unreleased)** |
+| See whether a candidate fixes known cases but breaks others | [Case-by-case regression change review](docs/COMMUNITY_RESEARCH_ROADMAP.md#compare-candidate-changes-without-cancelling-new-failures) **(unreleased)** |
+| Review declared software dependencies and their relationships | [Checked lockfile SBOM projection and limits](docs/LOCK_SBOM.md) **(unreleased)** |
+| Verify built wheel contents before installation | [Integrity gate, exact source checks and limitations](docs/WHEEL_INTEGRITY.md) **(unreleased)** |
+| Build with a reviewed toolchain inventory | [Hash-pinned build environment and offline wheelhouse](docs/BUILD_ENVIRONMENT.md) **(unreleased)** |
+| Audit runtime and build dependencies separately | [Exact advisory coverage and retained diagnostics](docs/DEPENDENCY_AUDIT.md) **(unreleased)** |
+
+The project is a **research pilot**, not a deployment-safety certificate. New
+source-branch features are not included in the published PyPI 0.11.0 package.
+
+<details>
+<summary>Explore the complete assurance toolkit</summary>
 
 <p align="center">
   <a href="#the-finding"><strong>See the finding</strong></a> ·
@@ -50,13 +79,19 @@ One schema. Three evaluation regimes. Honest answers about what survives deploym
   <a href="https://immu4989.github.io/lurescope/"><strong>Open the LureScope browser lab ↗</strong></a>
 </p>
 
+</details>
+
 ---
 
 **Unreleased hardening:** [migration and offline verification](docs/HARDENING_MIGRATION.md)
 cover checkpoint intake, honest missing-score reporting, safer paid-call caches,
 and faster calibration. These source-branch changes are not in PyPI 0.11.0.
-[Local verification on 12 October 2026](docs/VERIFICATION_2026_10_12.md) records
+[Latest local verification](docs/VERIFICATION_2026_11_30.md) records
 the current checks, skipped coverage, and release boundaries.
+
+[Portable offline core checks](docs/PORTABLE_CORE.md) exercise installed evidence
+and cache paths across a configured Linux/macOS/Windows matrix. Actual runner
+results, not an OS-independent package label, define the verified scope.
 
 **Stricter provenance evaluation:** [unseen-lineage cross-generator protocol](docs/CROSS_GENERATOR_PROTOCOL.md)
 holds out declared seed/rewrite families as well as generators. Historical
@@ -65,6 +100,15 @@ provenance figures used the legacy split and are not unseen-family estimates.
 **Replay without paid calls:** [read-only cache replay and call admission limits](docs/CACHE_SAFETY.md)
 reconstruct benchmark metrics without constructing a model/provider, report
 missing cache coverage before evaluation, and bound new scoring callbacks.
+
+**Already using Inspect?** The unreleased [probability bridge](docs/INSPECT_BRIDGE.md)
+reuses a reference-tested, complete single-epoch export without rerunning a model.
+It requires explicit probability semantics; generic correctness scores are rejected.
+
+**Evaluating an outside supplier?** A [label-withheld handoff](docs/LABEL_WITHHELD_HANDOFF.md)
+separates approved message inputs from truth labels, private metadata and original
+IDs, then strictly rejoins returned scores. It runs offline; exported message text
+is **not redacted or anonymized** and needs separately approved handling.
 
 [Leakage-audit guarantees and limits](docs/LEAKAGE_AUDIT.md) explain exactly what
 a clean split audit establishes, including empty-text and zero-threshold behavior.
@@ -87,6 +131,9 @@ without paid calls. Declared lineage does not itself prove independence.
 Fraud detectors that score well on classic spam corpora fall apart on lures written by modern language models. LureBench measures that gap on a common footing: one schema, one harness, one leaderboard, across fraud typologies and generator families. It runs out of the box with no model downloads or API keys, and it ships baseline detectors from a keyword heuristic up to a trained classifier.
 
 More than a corpus, it is a **method for building the corpus honestly**. Getting a credible answer to "can you detect AI-generated fraud?" turned out to require finding, and removing, a dataset confound that makes the problem look far easier than it is. That story is below.
+
+<details>
+<summary>Advanced capabilities and their evidence boundaries</summary>
 
 > **New — test prevention and safe-stop, not only detection.**
 > [LurePermit and LureRange](docs/LUREPERMIT_LURERANGE.md) provide a strict
@@ -283,6 +330,8 @@ score snapshot rather than making additional detector calls.
 > identity/delegation graph benchmark; and LureIR's five defanged
 > incident-response cases. Every contract is strict, metadata-only, and
 > independently recomputable. None executes an agent action.
+
+</details>
 
 ### Who it's for
 

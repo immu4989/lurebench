@@ -61,7 +61,8 @@ def test_complete_inputs_and_allowed_backend_metadata(tmp_path, project):
 
 
 @pytest.mark.parametrize("name", ["tests/conftest.py", "scripts/check_example.py",
-                                  ".github/workflows/ci.yml", "docs/image.svg", "uv.lock"])
+                                  ".github/workflows/ci.yml", "docs/image.svg", "uv.lock",
+                                  "build-requirements.in", "build-requirements.txt"])
 @pytest.mark.parametrize("mutation", ["missing", "stale"])
 def test_omitted_or_changed_reproduction_inputs_fail(tmp_path, project, name, mutation):
     root, package, files = project

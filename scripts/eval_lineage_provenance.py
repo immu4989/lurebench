@@ -68,7 +68,7 @@ def main(argv=None):
         "limitations": [
             "protocols_use_different_training_and_test_records_not_a_paired_model_improvement_test",
             "small_shared_test_cohorts_no_population_confidence_or_equivalence_claim",
-            "declared_lineage_only_not_semantic_or_pretraining_leakage_detection",
+            "declared_lineage_and_lower_whitespace_equality_not_semantic_or_pretraining_leakage_detection",
             "folds_are_not_independent_model_replicates",
             "source_hashes_are_observed_files_not_authenticated_loaded_code_attestation",
             "no_new_generation_provider_calls_or_model_downloads",

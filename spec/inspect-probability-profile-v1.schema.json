@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/immu4989/lurebench/spec/inspect-probability-profile-v1.schema.json",
+  "title": "LureBench probability declaration embedded in Inspect eval.metadata.lurebench",
+  "description": "Declaration shape only, not the Inspect log schema or proof of score semantics. Runtime checks producer version, full coverage, exact inputs, single epoch, error/edit state and probability values.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "task",
+    "scorer",
+    "score_semantics",
+    "dataset_sha256"
+  ],
+  "properties": {
+    "schema": {
+      "const": "lurebench-inspect-probability-v1"
+    },
+    "task": {
+      "enum": [
+        "fraud",
+        "provenance"
+      ]
+    },
+    "scorer": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "score_semantics": {
+      "const": "positive_class_probability"
+    },
+    "dataset_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

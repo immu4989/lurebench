@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/immu4989/lurebench/spec/label-withheld-private-plan-v1.schema.json",
+  "title": "LureBench PRIVATE handoff plan; never give this to the evaluator",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema", "task", "detector", "mapping_secret_hex", "dataset_sha256", "request_sha256", "template_sha256"],
+  "properties": {
+    "schema": {"const": "lurebench-label-withheld-private-plan-v1"},
+    "task": {"enum": ["fraud", "provenance"]},
+    "detector": {"type": "object", "additionalProperties": false,
+      "required": ["name", "context"], "properties": {
+        "name": {"type": "string", "minLength": 1, "maxLength": 256},
+        "context": {"type": "string", "minLength": 1, "maxLength": 256}
+      }},
+    "mapping_secret_hex": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "dataset_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "request_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "template_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}

@@ -21,7 +21,8 @@ from .receipts import (
 SUITE_SCHEMA = "https://github.com/immu4989/lurebench/spec/lureeval-conformance-suite/v1"
 REPORT_SCHEMA = "https://github.com/immu4989/lurebench/spec/lureeval-conformance-report/v1"
 SUITE_ID = "lureeval-v1-semantic"
-SUITE_VERSION = "1.0.0"
+SUITE_VERSION = "1.1.0"
+SUPPORTED_SUITE_VERSIONS = ("1.0.0", SUITE_VERSION)
 MAX_SUITE_BYTES = 256 * 1024
 MAX_CASE_BYTES = 8 * 1024 * 1024
 MAX_CASES = 64
@@ -99,7 +100,7 @@ def validate_suite_manifest(value: Any) -> Dict[str, Any]:
     )
     if manifest["schema"] != SUITE_SCHEMA or manifest["schema_version"] != 1:
         raise ValueError("unsupported LureEval conformance suite schema")
-    if manifest["suite_id"] != SUITE_ID or manifest["suite_version"] != SUITE_VERSION:
+    if manifest["suite_id"] != SUITE_ID or manifest["suite_version"] not in SUPPORTED_SUITE_VERSIONS:
         raise ValueError("unsupported LureEval conformance suite identity")
     if manifest["protocol"] != "lureeval-v1":
         raise ValueError("suite protocol must be lureeval-v1")
@@ -226,7 +227,7 @@ def validate_conformance_report(value: Any) -> None:
         "report.suite",
         required=("suite_id", "suite_version", "manifest_sha256"),
     )
-    if suite["suite_id"] != SUITE_ID or suite["suite_version"] != SUITE_VERSION:
+    if suite["suite_id"] != SUITE_ID or suite["suite_version"] not in SUPPORTED_SUITE_VERSIONS:
         raise ValueError("report binds an unsupported suite")
     if not isinstance(suite["manifest_sha256"], str) or not _DIGEST.fullmatch(
         suite["manifest_sha256"]

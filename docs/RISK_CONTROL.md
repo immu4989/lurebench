@@ -50,6 +50,35 @@ guarantee. The two objectives are intentionally named differently.
 
 ## Statistical method
 
+### Record admission is not provenance verification
+
+Both `lurebench calibrate` (fraud and provenance tasks) and the paired source
+`lurescope calibrate` reject the **whole input** before detector construction
+when any record declares `meta.evaluation_role: "development_regression"` or
+a non-null `meta.review` other than the exact string `"approved"`. Pending,
+flagged, unknown, incorrectly typed and differently capitalized review states
+cannot silently enter calibration; rows are never dropped to manufacture an
+acceptable cohort. Rejection exits 2, does not print record contents or paths,
+and leaves an existing policy output unchanged. All three objectives share this
+guard. An approved review declaration does not override the development role.
+
+Absent/null review remains allowed for legacy sourced data, and synthetic data
+without a development role is not universally prohibited. Those choices do
+**not** establish approval, independent sampling, label validity or absence of
+training contamination. Metadata is self-declared: stripping or falsifying it
+can bypass this check. The array-only `build_policy` numerical API cannot inspect
+record metadata; Python integrators should call `validate_calibration_records`
+before scoring, then enforce their own provenance and study-design requirements.
+Existing policy schemas, identities, numerical selection and loaders are unchanged.
+
+The [scikit-learn threshold-tuning guide](https://scikit-learn.org/stable/modules/classification_threshold.html)
+warns against using training observations to tune the threshold. This small
+guard prevents one known misuse of declared development cases; it cannot prove
+that a validation set satisfies that separation. Keep training, iterative
+development, calibration and final held-out evaluation populations distinct.
+
+### Fixed-sequence method
+
 For threshold $t_j$, let $x_j$ be the number of false positives among $n_0$
 validation negatives. LureBench tests
 
@@ -73,6 +102,35 @@ p-value and bound when loading the policy.
 The implementation is dependency-free and uses stable binomial-tail recurrence.
 The public JSON Schema is
 [`spec/decision-policy-v2.schema.json`](../spec/decision-policy-v2.schema.json).
+
+### Numerical validation and extreme probabilities
+
+"Exact" describes the binomial statistical method, not infinite-precision
+arithmetic. The runtime uses binary64 and bounded-memory, mode-scaled recurrence.
+The direct survival tail is used when subtracting a small confidence level from
+one would lose information; extremely small levels use a separately scaled log
+tail. Quantile inversion continues until adjacent floats, rather than stopping
+after 64 absolute halvings. Tiny confidence levels are supported for numerical
+completeness, not recommended as meaningful deployment assurance.
+
+Tests compare ordinary and small-tail calculations with
+[SciPy 1.18.0's Boost-backed binomial implementation](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.binom.html)
+and [beta quantiles](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.beta.html).
+Separate Decimal finite sums, polynomial inversion and analytic special cases
+cover extremes where the reference quantile solver itself may not converge.
+SciPy is test tooling only: it is not imported by core inference or calibration.
+These checks are not a formal proof of correctly rounded arithmetic for every
+input or an independent validation of the sampling assumptions.
+
+The November 2026 correction fixes formerly accepted very small confidence
+levels that could understate a nonzero-event upper bound. Retain old evidence,
+but rerun its calculation with this code before relying on it. A corrected
+report/policy may have different numerical bytes or an evidence ID; do not
+silently rewrite an already signed artifact. Loaders still recompute the bound
+against the target without adding their serialization tolerance to the risk
+budget. Zero-event sample-size planning uses finite-precision logarithms and
+integer-ratio division to avoid zero/overflow results; actual policy acceptance
+still requires the observed-count test and upper bound.
 
 ## Validation size is part of the result
 

@@ -1,0 +1,77 @@
+name: Dependency advisory audit
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - pyproject.toml
+      - uv.lock
+      - build-requirements.in
+      - build-requirements.txt
+      - scripts/build_locked.py
+      - tests/test_locked_build.py
+      - scripts/audit_dependencies.py
+      - scripts/check_audit_coverage.py
+      - scripts/verify_dependency_audit.py
+      - tests/test_verify_dependency_audit.py
+      - tests/test_dependency_audit.py
+      - tests/test_audit_coverage.py
+      - .github/workflows/dependency-audit.yml
+  push:
+    branches: [main]
+    paths:
+      - pyproject.toml
+      - uv.lock
+      - build-requirements.in
+      - build-requirements.txt
+      - scripts/build_locked.py
+      - tests/test_locked_build.py
+      - scripts/audit_dependencies.py
+      - scripts/check_audit_coverage.py
+      - scripts/verify_dependency_audit.py
+      - tests/test_verify_dependency_audit.py
+      - tests/test_dependency_audit.py
+      - tests/test_audit_coverage.py
+      - .github/workflows/dependency-audit.yml
+
+permissions:
+  contents: read
+
+jobs:
+  advisory-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+        scope: [runtime, build]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: astral-sh/setup-uv@ae62891fec2bb8e7d6c99fc78c9fec3a63790f8d # v10.0.0
+        with:
+          version: "0.12.3"
+          enable-cache: false
+      - name: Audit the declared inventory without installing it
+        run: python scripts/audit_dependencies.py --scope "${{ matrix.scope }}" --out "$RUNNER_TEMP/dependency-audit"
+      - name: Replay retained evidence without refreshing advisories
+        if: always()
+        run: |
+          uv tool run --offline --python "$(command -v python)" \
+            --from pip-audit==2.10.1 --with packaging==26.3 \
+            python -B -I scripts/verify_dependency_audit.py \
+            "$RUNNER_TEMP/dependency-audit" --source . \
+            > "$RUNNER_TEMP/dependency-audit/verification.json"
+      - name: Retain audit inputs, raw report and diagnostic status
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: dependency-audit-${{ matrix.scope }}-python-${{ matrix.python-version }}
+          path: ${{ runner.temp }}/dependency-audit/
+          if-no-files-found: error
+          retention-days: 14

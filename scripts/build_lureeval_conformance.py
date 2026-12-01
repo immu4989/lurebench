@@ -185,6 +185,82 @@ def build() -> None:
         ("reject-nonfinite-json", "invalid/receipt-nonfinite-json.json", "reject", "receipt", "serialization", "Reject the non-standard NaN JSON constant."),
     ]
 
+    # Suite 1.1 adds independent, portable cross-field regression vectors. The
+    # original twelve payloads and their digests remain byte-for-byte unchanged.
+    def add_case(kind, suffix, value, description, *, accept=False):
+        disposition = "valid" if accept else "invalid"
+        relative = f"{disposition}/{kind}-{suffix}.json"
+        artifacts[relative] = _render(value)
+        definitions.append((
+            f"{'accept' if accept else 'reject'}-{kind}-{suffix}", relative,
+            "accept" if accept else "reject", kind, "semantic-integrity", description,
+        ))
+
+    for kind, original, outcome_key in (
+        ("receipt", site_a, "outcome"), ("aggregate", aggregate, "pooled"),
+    ):
+        for suffix in ("few-routes", "excess-routes", "boolean-evasion", "boolean-recovery",
+                       "oversized-slice", "risk-partition-overflow", "source-partition-overflow"):
+            value = copy.deepcopy(original)
+            predicate = value["predicate"]
+            outcome = predicate[outcome_key]
+            processed = (outcome["processed_count"] if kind == "aggregate"
+                         else predicate["cohort"]["processed_count"])
+            if suffix in {"few-routes", "excess-routes"}:
+                routed = outcome["routing"]["routed_count"] + (-1 if suffix == "few-routes" else 1)
+                outcome["routing"] = {
+                    "routed_count": routed, "routed_rate": round(routed / processed, 8),
+                }
+                description = "Reject routing totals inconsistent with labeled confusion counts."
+            elif suffix.startswith("boolean-"):
+                outcome["resilience"].update(evasion_count=0, defense_recovery_count=0,
+                    evasion_rate=False, recovery_rate_among_evasions=None)
+                if suffix == "boolean-recovery":
+                    outcome["resilience"].update(evasion_count=1,
+                        evasion_rate=round(1 / outcome["resilience"]["eligible_attack_count"], 8),
+                        recovery_rate_among_evasions=False)
+                description = "Reject a boolean substituted for a numeric zero resilience rate."
+            elif suffix == "oversized-slice":
+                predicate["slices"][0]["count"] = processed + 1
+                description = "Reject a slice larger than the processed population."
+            else:
+                dimension = "risk_tier" if suffix.startswith("risk-") else "source_type"
+                predicate["slices"].append({
+                    "dimension": dimension, "value": "other", "count": processed,
+                })
+                description = "Reject partition slice totals larger than the processed population."
+            add_case(kind, suffix, value, description)
+
+    for verdict, checks in (("pass", ["recall_lower_bound"]),
+                            ("fail", []), ("insufficient_evidence", [])):
+        value = copy.deepcopy(site_a)
+        value["predicate"]["outcome"]["pilot_gate"] = {
+            "verdict": verdict, "failed_checks": checks,
+        }
+        add_case("receipt", f"contradictory-{verdict.replace('_', '-')}", value,
+                 "Reject a gate verdict inconsistent with its failed-check list.")
+
+    for suffix in ("partial-labels", "overlapping-evidence-codes"):
+        sources = [copy.deepcopy(site_a), copy.deepcopy(site_b)]
+        for value in sources:
+            predicate = value["predicate"]
+            if suffix == "partial-labels":
+                predicate["cohort"]["processed_count"] = 50
+                predicate["outcome"]["routing"] = {"routed_count": 30, "routed_rate": .6}
+            else:
+                predicate["slices"] = [
+                    {"dimension": "evidence_code", "value": code, "count": 40}
+                    for code in ("code-a", "code-b")
+                ]
+        pooled = aggregate_receipts([_verified(value) for value in sources],
+            producer_version="1.0.0", issuer="synthetic-conformance-aggregator",
+            aggregate_id="33333333-3333-4333-8333-333333333333",
+            generated_at="2026-08-22T12:00:00-05:00")
+        for kind, value in (("receipt", sources[0]), ("aggregate", pooled)):
+            add_case(kind, suffix, value,
+                "Accept feasible partial labeling or overlapping non-partition evidence codes.",
+                accept=True)
+
     for relative, payload in artifacts.items():
         target = OUTPUT / relative
         target.write_bytes(payload)

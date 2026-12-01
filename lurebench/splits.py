@@ -3,7 +3,10 @@
 A random train/test split lets a detector win by memorizing a generator's style,
 because near-identical lures land on both sides. A **leave-one-generator-out**
 (LOGO) split removes that shortcut: the held-out generator's AI lures are test-only,
-so recall on them measures true cross-generator generalization.
+but this legacy helper does not prevent shared seed families or duplicate text
+across partitions. Use crossgen.cross_generator_provenance for the stricter
+declared-lineage and normalized-text protocol. Neither establishes population
+generalization or independence.
 """
 
 from __future__ import annotations

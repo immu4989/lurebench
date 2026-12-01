@@ -16,6 +16,48 @@ def records(labels=(0, 1)):
                  "phishing" if label else "benign") for i, label in enumerate(labels)]
 
 
+@pytest.mark.parametrize("meta", [
+    {"evaluation_role": "development_regression", "review": "approved"},
+    {"evaluation_role": "development_regression"},
+    {"review": "pending"}, {"review": "flagged"}, {"review": "unknown"},
+    {"review": "Approved"}, {"review": ""}, {"review": False},
+    {"review": 0}, {"review": []}, {"review": {}},
+])
+@pytest.mark.parametrize("task", ["fraud", "provenance"])
+def test_declared_ineligible_records_never_construct_detector(tmp_path, monkeypatch, capsys, meta, task):
+    items = records()
+    items[-1].meta = meta
+    source, output = tmp_path / "private-records.jsonl", tmp_path / "out.json"
+    items[-1].text = "private-content-sentinel"
+    save_jsonl(items, source)
+    output.write_text("previous approved evidence")
+    monkeypatch.setattr(cli, "get_detector", lambda *a, **kw: pytest.fail("detector constructed"))
+    assert cli.main(["calibrate", "-d", str(source), "-m", "synthetic", "--task", task,
+                     "-o", str(output)]) == 2
+    assert output.read_text() == "previous approved evidence"
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == "! calibration inputs rejected (ValueError)\n"
+
+
+@pytest.mark.parametrize("meta", [{}, {"review": None}, {"review": "approved"},
+                                   {"synthetic": True}, {"evaluation_role": "validation"}])
+def test_metadata_admission_does_not_assert_independence_or_change_records(meta):
+    items = records()
+    items[-1].meta = meta
+    original = [item.to_dict() for item in items]
+    assert calibration.validate_calibration_records(items) is None
+    assert [item.to_dict() for item in items] == original
+
+
+@pytest.mark.parametrize("meta", [None, [], "approved", False])
+def test_record_metadata_must_be_an_object(meta):
+    items = records()
+    items[0].meta = meta
+    with pytest.raises(ValueError, match="metadata"):
+        calibration.validate_calibration_records(items)
+
+
 @pytest.mark.parametrize("options", [
     ["--bins", "0"], ["--bins", "10001"], ["--confidence", "nan"],
     ["--confidence", "1"], ["--threshold-grid-size", "1"],

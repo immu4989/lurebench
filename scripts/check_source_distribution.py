@@ -18,6 +18,7 @@ MAX_MEMBERS = 10000
 TOP_LEVEL = (
     "pyproject.toml", "uv.lock", "README.md", "LICENSE", "CHANGELOG.md",
     "CONTRIBUTING.md", "CITATION.cff", "CODE_OF_CONDUCT.md", "SECURITY.md",
+    "build-requirements.in", "build-requirements.txt",
 )
 SUFFIXES = {
     ".py", ".pyi", ".json", ".jsonl", ".md", ".cjs", ".js", ".html", ".css",

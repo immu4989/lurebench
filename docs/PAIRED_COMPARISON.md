@@ -1,5 +1,10 @@
 # Compare detectors on the same records (unreleased)
 
+Already have predictions from a private detector? Use the
+[offline external-prediction workflow](EXTERNAL_PREDICTIONS.md) to create verified,
+context-bound replay caches without writing a detector plugin or calling a model.
+Its synthetic tutorial includes a complete runnable comparison plan.
+
 `compare-cached` asks a narrow, useful question: how do two fixed binary decision
 rules differ on the same labeled messages? It does not construct a provider or
 model, refill caches, choose thresholds, or declare a deployment winner.

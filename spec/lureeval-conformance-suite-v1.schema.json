@@ -19,7 +19,7 @@
     },
     "schema_version": { "const": 1 },
     "suite_id": { "const": "lureeval-v1-semantic" },
-    "suite_version": { "const": "1.0.0" },
+    "suite_version": { "enum": ["1.0.0", "1.1.0"] },
     "protocol": { "const": "lureeval-v1" },
     "description": { "type": "string", "minLength": 20, "maxLength": 500 },
     "cases": {

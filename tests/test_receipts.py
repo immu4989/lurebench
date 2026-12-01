@@ -106,6 +106,141 @@ def test_receipt_recomputes_metrics_and_enforces_privacy_boundary():
         validate_receipt_statement(extra)
 
 
+def _evidence_statement(tmp_path, aggregate):
+    if not aggregate:
+        return _receipt("alpha"), validate_receipt_statement, "outcome"
+    sources = []
+    for marker in ("alpha", "beta"):
+        path = tmp_path / f"{marker}.json"
+        path.write_text(dumps_artifact(_receipt(marker)))
+        sources.append(load_verified_artifact(path))
+    return (aggregate_receipts(sources, producer_version="0.11.0"),
+            validate_aggregate_statement, "pooled")
+
+
+@pytest.mark.parametrize("aggregate", [False, True])
+@pytest.mark.parametrize("case", [
+    "too_few_routes", "too_many_routes", "boolean_evasion", "boolean_recovery",
+    "large_slice", "overlapping_risk_tiers", "overlapping_sources",
+])
+def test_receipt_rejects_inconsistent_population_claims(tmp_path, aggregate, case):
+    statement, validate, outcome_key = _evidence_statement(tmp_path, aggregate)
+    predicate = statement["predicate"]
+    outcome = predicate[outcome_key]
+    processed = outcome["processed_count"] if aggregate else predicate["cohort"]["processed_count"]
+    if case in {"too_few_routes", "too_many_routes"}:
+        routed = outcome["routing"]["routed_count"] + (-1 if case == "too_few_routes" else 1)
+        outcome["routing"] = {"routed_count": routed, "routed_rate": round(routed / processed, 8)}
+    elif case.startswith("boolean_"):
+        outcome["resilience"].update(evasion_count=0, defense_recovery_count=0,
+                                     evasion_rate=False, recovery_rate_among_evasions=None)
+        if case == "boolean_recovery":
+            outcome["resilience"].update(evasion_count=1, evasion_rate=round(
+                1 / outcome["resilience"]["eligible_attack_count"], 8),
+                recovery_rate_among_evasions=False)
+    elif case == "large_slice":
+        predicate["slices"][0]["count"] = processed + 1
+    else:
+        dimension = "risk_tier" if case == "overlapping_risk_tiers" else "source_type"
+        predicate["slices"].append({"dimension": dimension, "value": "other", "count": processed})
+    with pytest.raises(ValueError):
+        validate(statement)
+
+
+@pytest.mark.parametrize("verdict,checks", [
+    ("pass", ["recall_lower_bound"]), ("fail", []), ("insufficient_evidence", []),
+])
+def test_receipt_rejects_contradictory_gate_summary(verdict, checks):
+    statement = _receipt("alpha")
+    statement["predicate"]["outcome"]["pilot_gate"] = {"verdict": verdict, "failed_checks": checks}
+    with pytest.raises(ValueError):
+        validate_receipt_statement(statement)
+
+
+@pytest.mark.parametrize("path", [
+    ("protocol", "sampling"), ("cohort", "source_type"),
+    ("outcome", "pilot_gate", "verdict"), ("slices", 0, "dimension"),
+])
+def test_receipt_unhashable_enums_raise_controlled_error(path):
+    statement = _receipt("alpha")
+    target = statement["predicate"]
+    for component in path[:-1]:
+        target = target[component]
+    target[path[-1]] = []
+    with pytest.raises(ValueError):
+        validate_receipt_statement(statement)
+
+
+def test_receipt_probability_overflow_is_controlled():
+    statement = _receipt("alpha")
+    statement["predicate"]["control"]["threshold"] = 10 ** 400
+    with pytest.raises(ValueError):
+        validate_receipt_statement(statement)
+
+
+def test_receipt_schema_error_does_not_disclose_untrusted_key():
+    statement = _receipt("alpha")
+    sensitive = "private-address@example.invalid\nforged-log-entry"
+    statement["predicate"]["cohort"][sensitive] = "private"
+    with pytest.raises(ValueError) as caught:
+        validate_receipt_statement(statement)
+    assert sensitive not in str(caught.value)
+
+
+@pytest.mark.parametrize("aggregate", [False, True])
+@pytest.mark.parametrize("position", ["minimum", "maximum"])
+def test_partial_labels_allow_only_population_feasible_routes(tmp_path, aggregate, position):
+    statement, validate, outcome_key = _evidence_statement(tmp_path, aggregate)
+    predicate = statement["predicate"]
+    outcome = predicate[outcome_key]
+    cohort = outcome if aggregate else predicate["cohort"]
+    cohort["processed_count"] += 10
+    count = outcome["routing"]["routed_count"] + (10 if position == "maximum" else 0)
+    outcome["routing"] = {"routed_count": count, "routed_rate": round(
+        count / cohort["processed_count"], 8)}
+    validate(statement)
+    # Missing labels may be on either side of the boundary, but cannot explain
+    # fewer routes/non-routes than were already observed among labeled cases.
+    count += 1 if position == "maximum" else -1
+    outcome["routing"] = {"routed_count": count, "routed_rate": round(
+        count / cohort["processed_count"], 8)}
+    with pytest.raises(ValueError, match="confusion population"):
+        validate(statement)
+
+
+@pytest.mark.parametrize("aggregate", [False, True])
+def test_evidence_code_slices_may_overlap_but_partitions_need_not_be_complete(tmp_path, aggregate):
+    statement, validate, outcome_key = _evidence_statement(tmp_path, aggregate)
+    predicate = statement["predicate"]
+    count = (predicate[outcome_key]["processed_count"] if aggregate
+             else predicate["cohort"]["processed_count"])
+    predicate["slices"] = [
+        {"dimension": "evidence_code", "value": value, "count": count}
+        for value in ("code-a", "code-b")
+    ] + [{"dimension": "risk_tier", "value": "high", "count": 20}]
+    validate(statement)
+
+
+def test_pooled_routing_rate_is_not_a_boolean(tmp_path):
+    statement, validate, _ = _evidence_statement(tmp_path, True)
+    pooled = statement["predicate"]["pooled"]
+    pooled["confusion"] = dict(true_positive=0, false_positive=0,
+                               true_negative=pooled["processed_count"], false_negative=0)
+    pooled["metrics"] = derive_metrics(pooled["confusion"], .95)
+    pooled["routing"] = {"routed_count": 0, "routed_rate": False}
+    with pytest.raises(ValueError, match="probability"):
+        validate(statement)
+
+
+@pytest.mark.parametrize("verdict", ["fail", "insufficient_evidence"])
+def test_nonpassing_receipt_retains_failed_check_ids(verdict):
+    statement = _receipt("alpha")
+    statement["predicate"]["outcome"]["pilot_gate"] = {
+        "verdict": verdict, "failed_checks": ["recall_lower_bound"],
+    }
+    validate_receipt_statement(statement)
+
+
 def test_receipt_refuses_small_published_slice():
     receipt = _receipt("alpha")
     receipt["predicate"]["slices"][0]["count"] = 19

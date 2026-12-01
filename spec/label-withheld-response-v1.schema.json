@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/immu4989/lurebench/spec/label-withheld-response-v1.schema.json",
+  "title": "LureBench label-withheld response (pending template or completed scores)",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema", "task", "score_semantics", "positive_class", "detector", "request_sha256", "records"],
+  "properties": {
+    "schema": {"const": "lurebench-label-withheld-response-v1"},
+    "task": {"enum": ["fraud", "provenance"]},
+    "score_semantics": {"const": "positive_class_probability"},
+    "positive_class": {"enum": ["fraud_lure", "ai_authored"]},
+    "request_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "detector": {"type": "object", "additionalProperties": false,
+      "required": ["name", "context"], "properties": {
+        "name": {"type": "string", "minLength": 1, "maxLength": 256},
+        "context": {"type": "string", "minLength": 1, "maxLength": 256}
+      }},
+    "records": {"type": "array", "minItems": 1, "maxItems": 10000,
+      "items": {"type": "object", "additionalProperties": false,
+        "required": ["id", "text_sha256", "status", "score"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "text_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "status": {"enum": ["pending", "scored", "abstained"]},
+          "score": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
+        },
+        "allOf": [{"if": {"properties": {"status": {"const": "scored"}}},
+          "then": {"properties": {"score": {"type": "number"}}},
+          "else": {"properties": {"score": {"type": "null"}}}}]
+      }}
+  }
+}

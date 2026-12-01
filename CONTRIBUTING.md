@@ -1,5 +1,11 @@
 # Contributing to LureBench
 
+For high-impact work, start with the
+[community research roadmap](docs/COMMUNITY_RESEARCH_ROADMAP.md). External-score
+adapters need licensed synthetic fixtures, explicit positive-class semantics,
+complete ID coverage and documented trial/error handling. Do not submit private
+messages, keys or unredacted prediction exports in issues or pull requests.
+
 Thanks for helping build an open benchmark for AI-generated fraud detection.
 
 ## Ground rules
@@ -19,10 +25,23 @@ All contributed fraud samples must be **defanged** per [DATA.md](DATA.md): URLs 
   `pyproject.toml`, so that `import lurebench` stays dependency-free.
 - **Data shards.** Propose a dataset shard with a datasheet: typologies,
   generators, languages, provenance, license, and how it was labelled.
+- **Development regressions.** Contribute original, defanged synthetic cases using
+  the [regression workflow](docs/COMMUNITY_RESEARCH_ROADMAP.md#development-regression-cases-unreleased).
+  Preserve family relationships and declare licensing and label-review status.
+  These are development tests, not fresh held-out evidence.
 - **Metrics / harness.** Keep the core pure-Python and free of required
   third-party dependencies.
 
 ## Development
+
+[Generated-input checks](docs/GENERATED_INPUT_TESTS.md) use pinned optional test
+tools and synthetic data. Keep minimized failures as ordinary regression tests;
+do not add private messages, cache contents or credentials to test corpora.
+
+The [portable offline core matrix](docs/PORTABLE_CORE.md) checks trusted installed
+wheels outside the checkout across three OS labels and Python 3.11–3.13. Its
+narrow stdlib-only scope is not full-platform or private-permission validation.
+Report actual runner results rather than inferring support from configuration.
 
 ```bash
 uv sync --extra dev --extra train

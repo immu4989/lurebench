@@ -1,0 +1,2 @@
+{"id": "synthetic-1", "text": "Synthetic test: verify the invoice at <<link>>.", "label": 1, "source": "ai", "typology": "phishing", "generator": null, "language": "en", "channel": "email", "persuasion": [], "meta": {}}
+{"id": "synthetic-2", "text": "Synthetic test: the library meeting is tomorrow.", "label": 0, "source": "human", "typology": "benign", "generator": null, "language": "en", "channel": "email", "persuasion": [], "meta": {}}

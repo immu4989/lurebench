@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/immu4989/lurebench/spec/external-predictions-v1.schema.json",
+  "title": "LureBench external predictions (template or completed submission)",
+  "description": "Shape only. Import additionally verifies exact dataset/text bindings, complete unique IDs, scored/abstained completion and identical-text consistency.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "task",
+    "score_semantics",
+    "dataset_sha256",
+    "detector",
+    "records"
+  ],
+  "properties": {
+    "schema": {
+      "const": "lurebench-predictions-v1"
+    },
+    "task": {
+      "enum": [
+        "fraud",
+        "provenance"
+      ]
+    },
+    "score_semantics": {
+      "const": "positive_class_probability"
+    },
+    "dataset_sha256": {
+      "$ref": "#/$defs/sha"
+    },
+    "detector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "context"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "context": {
+          "$ref": "#/$defs/name"
+        }
+      }
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "text_sha256",
+          "status",
+          "score"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "text_sha256": {
+            "$ref": "#/$defs/sha"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "scored",
+              "abstained"
+            ]
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "oneOf": [
+          {
+            "properties": {
+              "status": {
+                "const": "scored"
+              },
+              "score": {
+                "type": "number"
+              }
+            }
+          },
+          {
+            "properties": {
+              "status": {
+                "enum": [
+                  "pending",
+                  "abstained"
+                ]
+              },
+              "score": {
+                "type": "null"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "sha": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    }
+  }
+}

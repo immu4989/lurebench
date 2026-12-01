@@ -35,6 +35,15 @@ harness. It is **not** a benchmark split and should not be used to report result
 
 ## What is not in this repo
 
+The unreleased `data/samples/regression.jsonl` is an AI-authored, Apache-2.0
+synthetic development fixture, not an observed incident collection or reviewed
+benchmark split. Its labels are illustrative, and `meta.review` remains
+`pending`; no human adjudication is claimed. Both corpus builders reject records
+explicitly marked `meta.evaluation_role = "development_regression"`, even when
+someone marks their ordinary review state approved. Removing that declaration
+can bypass this guard; use source tracking and leakage audits as well.
+See the [regression workflow](docs/COMMUNITY_RESEARCH_ROADMAP.md#development-regression-cases-unreleased).
+
 - No code to generate, personalize, or deliver fraud campaigns.
 - No live URLs, phone numbers, wallet addresses, or credential-harvesting kits.
 - Restricted or license-encumbered source corpora are referenced, not

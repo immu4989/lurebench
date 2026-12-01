@@ -78,6 +78,8 @@ def gate(records: Sequence[Lure]) -> Tuple[List[Lure], int, int]:
     pending = 0
     flagged = 0
     for rec in records:
+        if rec.meta.get("evaluation_role") == "development_regression":
+            raise ValueError("development regression cases cannot enter benchmark corpus splits")
         review = rec.meta.get("review")
         if review is None or review == "approved":
             kept.append(rec)

@@ -1,0 +1,463 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/immu4989/lurebench/spec/regression-comparison-v1.schema.json",
+  "title": "Case-preserving development regression comparison",
+  "description": "Structural profile only. Python replay reconstructs exact sources, complete cases, threshold equality, counts and transitions. No population estimates, authenticated execution or deployment approval.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "purpose",
+    "threshold",
+    "no_new_failures",
+    "candidate_expectations_met",
+    "counts",
+    "transition_matrix",
+    "by_expected_class",
+    "sources",
+    "baseline",
+    "candidate",
+    "cases",
+    "limitations"
+  ],
+  "properties": {
+    "schema": {
+      "const": "lurebench-regression-comparison-v1"
+    },
+    "purpose": {
+      "const": "development_regression"
+    },
+    "threshold": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "no_new_failures": {
+      "type": "boolean"
+    },
+    "candidate_expectations_met": {
+      "type": "boolean"
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cases",
+        "declared_lineage_components",
+        "retained",
+        "regressed",
+        "recovered",
+        "unresolved"
+      ],
+      "properties": {
+        "cases": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "declared_lineage_components": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "retained": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "regressed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "recovered": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "unresolved": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        }
+      }
+    },
+    "transition_matrix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "passed",
+        "mismatch",
+        "abstained"
+      ],
+      "properties": {
+        "passed": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "passed",
+            "mismatch",
+            "abstained"
+          ],
+          "properties": {
+            "passed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "mismatch": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "abstained": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            }
+          }
+        },
+        "mismatch": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "passed",
+            "mismatch",
+            "abstained"
+          ],
+          "properties": {
+            "passed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "mismatch": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "abstained": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            }
+          }
+        },
+        "abstained": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "passed",
+            "mismatch",
+            "abstained"
+          ],
+          "properties": {
+            "passed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "mismatch": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "abstained": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            }
+          }
+        }
+      }
+    },
+    "by_expected_class": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "benign",
+        "fraud"
+      ],
+      "properties": {
+        "benign": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cases",
+            "retained",
+            "regressed",
+            "recovered",
+            "unresolved"
+          ],
+          "properties": {
+            "cases": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "retained": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "regressed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "recovered": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "unresolved": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            }
+          }
+        },
+        "fraud": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cases",
+            "retained",
+            "regressed",
+            "recovered",
+            "unresolved"
+          ],
+          "properties": {
+            "cases": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "retained": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "regressed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "recovered": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "unresolved": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            }
+          }
+        }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dataset_sha256",
+        "baseline_plan_sha256",
+        "baseline_predictions_sha256",
+        "candidate_plan_sha256",
+        "candidate_predictions_sha256"
+      ],
+      "properties": {
+        "dataset_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "baseline_plan_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "baseline_predictions_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "candidate_plan_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "candidate_predictions_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "baseline": {
+      "$ref": "#/$defs/run"
+    },
+    "candidate": {
+      "$ref": "#/$defs/run"
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "expected_label",
+          "change",
+          "baseline",
+          "candidate"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9._-]{0,63}$"
+          },
+          "expected_label": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "change": {
+            "enum": [
+              "retained",
+              "regressed",
+              "recovered",
+              "unresolved"
+            ]
+          },
+          "baseline": {
+            "$ref": "#/$defs/outcome"
+          },
+          "candidate": {
+            "$ref": "#/$defs/outcome"
+          }
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "minItems": 12,
+      "maxItems": 12,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "$defs": {
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "detector",
+        "expectations_met",
+        "counts"
+      ],
+      "properties": {
+        "detector": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "context"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "context": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        },
+        "expectations_met": {
+          "type": "boolean"
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cases",
+            "declared_lineage_components",
+            "passed",
+            "mismatched",
+            "abstained",
+            "failed"
+          ],
+          "properties": {
+            "cases": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "declared_lineage_components": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "passed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "mismatched": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "abstained": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "failed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            }
+          }
+        }
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_label",
+        "status"
+      ],
+      "properties": {
+        "observed_label": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "enum": [
+                0,
+                1
+              ]
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "passed",
+            "mismatch",
+            "abstained"
+          ]
+        }
+      }
+    }
+  }
+}

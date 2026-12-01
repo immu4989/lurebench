@@ -24,7 +24,7 @@
       "required": ["suite_id", "suite_version", "manifest_sha256"],
       "properties": {
         "suite_id": { "const": "lureeval-v1-semantic" },
-        "suite_version": { "const": "1.0.0" },
+        "suite_version": { "enum": ["1.0.0", "1.1.0"] },
         "manifest_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
       }
     },

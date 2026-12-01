@@ -47,3 +47,27 @@ def test_selector_never_returns_an_uncertified_floating_boundary():
     # one false positive, but the independently computed bound cannot certify it.
     with pytest.raises(ValueError):
         select_risk_controlled_threshold([0, 0, 1], [.1, .2, .9], 1e-30, confidence=1e-20)
+
+
+def test_small_confidence_does_not_admit_a_rounded_away_positive():
+    threshold, _, control = select_risk_controlled_threshold(
+        [0, 0, 1], [.1, .2, .9], 1e-15, confidence=1e-20, threshold_grid_size=101,
+    )
+    assert threshold == .21
+    assert control.false_positives == 0
+    assert control.upper_confidence_bound <= 1e-15
+
+
+@pytest.mark.parametrize("bound", [2**-64, 1e-10])
+def test_policy_rechecks_small_confidence_even_if_reported_p_rounds_to_one(tmp_path, bound):
+    policy, _ = build_policy(
+        "tfidf-logreg", "fraud", ["a", "b", "c"], [0, 0, 1], [.1, .2, .9],
+        "risk_controlled_fpr", 1e-15, confidence=1e-20, threshold_grid_size=101,
+    )
+    control = replace(policy.risk_control, false_positives=1, empirical_fpr=.5,
+                      upper_confidence_bound=bound, hypothesis_p_value=1.)
+    forged = replace(policy, threshold=.11, risk_control=control)
+    path = tmp_path / "old-or-forged-policy.json"
+    path.write_text(json.dumps(forged.as_dict()))
+    with pytest.raises(ValueError):
+        DecisionPolicy.load(str(path))

@@ -1,0 +1,516 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/immu4989/lurebench/spec/trial-report-v1.schema.json",
+  "title": "LureBench finite-grid repeated-trial accounting",
+  "description": "Shape only. Use verify-trials to reproduce complete evidence and counts. Bounds cover possible completion of pending slots, not sampling uncertainty or future reliability.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "state",
+    "task",
+    "detector",
+    "threshold",
+    "sources",
+    "study",
+    "attempts",
+    "per_trial",
+    "case_reliability",
+    "bounds_semantics",
+    "limitations"
+  ],
+  "properties": {
+    "schema": {
+      "const": "lurebench-trial-report-v1"
+    },
+    "state": {
+      "enum": [
+        "incomplete",
+        "completed_with_errors",
+        "completed"
+      ]
+    },
+    "task": {
+      "enum": [
+        "fraud",
+        "provenance"
+      ]
+    },
+    "detector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "context"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "context": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      }
+    },
+    "threshold": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dataset_sha256",
+        "plan_sha256",
+        "outcomes_sha256"
+      ],
+      "properties": {
+        "dataset_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "plan_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "outcomes_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "study": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "records",
+        "unique_texts",
+        "trials_per_record",
+        "positive_records",
+        "negative_records"
+      ],
+      "properties": {
+        "records": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "unique_texts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "trials_per_record": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 100
+        },
+        "positive_records": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "negative_records": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      }
+    },
+    "attempts": {
+      "$ref": "#/$defs/summary"
+    },
+    "per_trial": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "trial",
+          "outcomes",
+          "errors",
+          "confusion",
+          "planned_observations",
+          "scored_fraction",
+          "correct_response_fraction",
+          "answered_only_accuracy"
+        ],
+        "properties": {
+          "trial": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "outcomes": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "scored",
+              "abstained",
+              "error",
+              "pending"
+            ],
+            "properties": {
+              "scored": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000
+              },
+              "abstained": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000
+              },
+              "error": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000
+              },
+              "pending": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000
+              }
+            }
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "timeout",
+              "invalid_output",
+              "unavailable",
+              "other"
+            ],
+            "properties": {
+              "timeout": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000
+              },
+              "invalid_output": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000
+              },
+              "unavailable": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000
+              },
+              "other": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000
+              }
+            }
+          },
+          "confusion": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tp",
+              "fp",
+              "tn",
+              "fn"
+            ],
+            "properties": {
+              "tp": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000
+              },
+              "fp": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000
+              },
+              "tn": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000
+              },
+              "fn": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000
+              }
+            }
+          },
+          "planned_observations": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50000
+          },
+          "scored_fraction": {
+            "$ref": "#/$defs/rate"
+          },
+          "correct_response_fraction": {
+            "$ref": "#/$defs/rate"
+          },
+          "answered_only_accuracy": {
+            "$ref": "#/$defs/rate"
+          }
+        }
+      }
+    },
+    "case_reliability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "all_trials_correct_response",
+        "all_trials_scored",
+        "any_wrong_response",
+        "any_no_decision",
+        "decision_flip",
+        "positive_cases_with_any_negative_response",
+        "negative_cases_with_any_positive_response"
+      ],
+      "properties": {
+        "all_trials_correct_response": {
+          "$ref": "#/$defs/bounds"
+        },
+        "all_trials_scored": {
+          "$ref": "#/$defs/bounds"
+        },
+        "any_wrong_response": {
+          "$ref": "#/$defs/bounds"
+        },
+        "any_no_decision": {
+          "$ref": "#/$defs/bounds"
+        },
+        "decision_flip": {
+          "$ref": "#/$defs/bounds"
+        },
+        "positive_cases_with_any_negative_response": {
+          "$ref": "#/$defs/bounds"
+        },
+        "negative_cases_with_any_positive_response": {
+          "$ref": "#/$defs/bounds"
+        }
+      }
+    },
+    "bounds_semantics": {
+      "const": "possible_completions_of_pending_slots_not_statistical_intervals"
+    },
+    "limitations": {
+      "const": [
+        "finite_declared_case_trial_grid_not_future_reliability_or_population_inference",
+        "pending_bounds_are_completion_possibilities_not_confidence_intervals",
+        "abstentions_and_errors_are_no_decisions_not_correct_or_wrong_binary_predictions",
+        "same_text_can_have_different_trial_outcomes_no_text_cache_or_implicit_averaging",
+        "outcomes_attempts_configurations_and_trial_independence_are_self_reported",
+        "hashes_do_not_prove_preregistration_authentication_or_anonymization",
+        "no_blinding_label_quality_sampling_or_operational_safety_validation",
+        "a_complete_accounting_or_matching_replay_is_not_a_deployment_pass"
+      ]
+    }
+  },
+  "$defs": {
+    "rate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "numerator",
+        "denominator",
+        "value"
+      ],
+      "properties": {
+        "numerator": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50000
+        },
+        "denominator": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50000
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "bounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lower_count",
+        "upper_count",
+        "denominator",
+        "lower",
+        "upper"
+      ],
+      "properties": {
+        "lower_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "upper_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "denominator": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "lower": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "upper": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcomes",
+        "errors",
+        "confusion",
+        "planned_observations",
+        "scored_fraction",
+        "correct_response_fraction",
+        "answered_only_accuracy"
+      ],
+      "properties": {
+        "outcomes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scored",
+            "abstained",
+            "error",
+            "pending"
+          ],
+          "properties": {
+            "scored": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "abstained": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "error": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "pending": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            }
+          }
+        },
+        "errors": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "timeout",
+            "invalid_output",
+            "unavailable",
+            "other"
+          ],
+          "properties": {
+            "timeout": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "invalid_output": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "unavailable": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "other": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            }
+          }
+        },
+        "confusion": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tp",
+            "fp",
+            "tn",
+            "fn"
+          ],
+          "properties": {
+            "tp": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "fp": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "tn": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "fn": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            }
+          }
+        },
+        "planned_observations": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50000
+        },
+        "scored_fraction": {
+          "$ref": "#/$defs/rate"
+        },
+        "correct_response_fraction": {
+          "$ref": "#/$defs/rate"
+        },
+        "answered_only_accuracy": {
+          "$ref": "#/$defs/rate"
+        }
+      }
+    }
+  }
+}

@@ -11,8 +11,16 @@ def verify(wheel: Path, root: Path, package: str) -> int:
     sources = list((root / package).rglob("*.py"))
     sources.extend((root / "spec").glob("luremandate*.schema.json"))
     if package == "lurebench":
+        sources.append(root / "spec/external-predictions-v1.schema.json")
+        sources.append(root / "spec/inspect-probability-profile-v1.schema.json")
+        sources.extend(root / f"spec/label-withheld-{name}-v1.schema.json"
+                       for name in ("request", "response", "private-plan"))
+        sources.extend(root / f"spec/trial-{name}-v1.schema.json"
+                       for name in ("plan", "outcomes", "report"))
         sources.append(root / "spec/detector-uncertainty-v1.schema.json")
         sources.append(root / "spec/decision-policy-v3.schema.json")
+        sources.extend((root / "spec").glob("lureeval*.schema.json"))
+        sources.extend((root / "conformance/lureeval-v1").rglob("*.json"))
     for directory in (root / "conformance").glob("luremandate*-v1"):
         sources.extend(
             path

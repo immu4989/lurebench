@@ -106,6 +106,10 @@ estimates when re-running moved them by up to 17 points.
 
 ## Repository supply-chain controls
 
+Use the [dependency advisory check](docs/DEPENDENCY_AUDIT.md) to retain auditable
+lockfile-based findings. A failed or incomplete audit is not a security pass;
+unpatched optional dependencies remain visible rather than silently waived.
+
 Repository-wide CODEOWNERS coverage is included, but it has no enforcement
 effect by itself. Enable branch or ruleset protection that requires code-owner
 review, and protect workflow, benchmark-schema, and release-policy changes from

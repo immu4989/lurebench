@@ -1,0 +1,641 @@
+# Local verification — 30 November 2026
+
+Unreleased work on the current source branches. No push, publication, hosted
+deployment, agency adoption, certification or authorization to operate is claimed.
+Public 0.11.0 artifacts remain unchanged.
+
+## Recovery and scope
+
+The November 20 temporary directories and process handle were no longer present
+when this work resumed. Existing source changes were preserved and the relevant
+checks were rerun. New logs and artifacts are under
+`/private/tmp/lure-build-20261130.1pee0Y`; temporary evidence can be cleaned up by
+the host and is not a permanent public archive.
+
+## Build-tool milestone
+
+[Hash-pinned builds](BUILD_ENVIRONMENT.md) separate build tools from runtime
+dependencies, verify complete installed inventories and withhold deliverable
+artifacts until wheel/source gates pass. The new driver has **51 offline contract
+tests per repository**. Source-archive tests now cover both build requirement
+files; CI, release artifact builds and portable-core workflows use the driver.
+
+Two real negative runs failed at installation, before backend execution:
+`bad-hash-run` rejected an incorrect setuptools digest;
+`missing-transitive-run` rejected omitted Hatchling transitive requirements.
+No deliverable artifact directories were created. These tests exercised the
+actual pinned uv installer, not only mocked command assertions.
+
+Actual public-network setup builds and local-wheelhouse builds succeeded for both
+projects. Build inventories were exact: six packages for Bench and one for Scope.
+Separate `pip-audit==2.10.1` lookups reported no known build-tool vulnerabilities;
+the pinned coverage parser reconciled **6/6** and **1/1** entries, with no missing,
+unexpected, changed or skipped packages. These results are dated and do not cover
+runtime/model/container dependencies or waive earlier findings.
+
+## Packaging and export work carried forward
+
+Wheel integrity and static release identity checks remain active. A release-order
+test initially still searched for the old `uv build` command; it was corrected
+to require the producer compatibility gate before `build_locked.py` and before
+distribution storage. No capability gate or publication permission was bypassed.
+
+The installed producer panel, offline pilot and HTTP boundary/authentication
+smokes passed against the offline-built wheels. The pilot now checks rejection
+of contradictory SIEM labels, duplicate case IDs across every export format and
+a downgraded flagged LureProof assessment, without network/model-framework imports.
+
+The current public Bench dependency still lacks required source-branch producer
+capabilities. Passing paired tests does not remove the coordinated-release
+requirement described in Scope's local `docs/PRODUCER_COMPATIBILITY.md`.
+The build driver does not publish or change that dependency.
+
+## Final regression and archive evidence
+
+| Check | Passed | Skipped | Warnings |
+|---|---:|---:|---:|
+| Bench checkout, Python 3.13.15 | 3,367 | 52 | 15 |
+| Bench extracted source archive | 3,361 | 58 | 15 |
+| Scope checkout, paired source producer, fresh locked dev/viz environment | 2,591 | 3 | 16 |
+| Scope extracted source archive, paired archived producer | 2,591 | 3 | 16 |
+| Scope checkout, separately locked public producer | 2,531 | 63 | 16 |
+
+Scope used Python 3.12.13. The public-producer skips are not evidence that public
+Bench 0.11.0 supports the paired capabilities. Optional generated/reference
+dependencies were not separately installed for this November 30 milestone.
+Browser tests: **113 passed**. Changed-file Ruff checks and `git diff --check`
+passed.
+
+Final artifacts are in `lurebench-final-dist` and `lurescope-final-dist`, with
+records in the corresponding `*-final-work` directories. Wheel checks covered
+**211 exact Bench source inputs / 309 total wheel members**, and **183 / 311**
+for Scope. Source-archive checks covered **644 Bench / 573 Scope inputs**;
+Scope also passed **20 browser-input** checks and content-bound static URL checks.
+Both build requirement files were present with exact source bytes.
+
+Final installed-wheel checks passed: producer panel, offline operational pilot,
+HTTP/auth/HTML/telemetry boundaries, data-only model loading and browser behavior.
+The integrity-before-install portable driver passed locally on macOS arm64 for
+each wheel. No Linux/Windows runner or Docker execution is claimed.
+
+These verification records were updated after the tested archives were built.
+Rebuilding after documentation changes changes source archive bytes; the retained
+build records identify the tested artifact hashes. Local tests do not establish
+real-world fraud accuracy, independent reproducibility or government suitability.
+
+## Follow-up: automated build advisory evidence
+
+The separate `--scope build` advisory mode is now implemented. It reuses the
+build driver's pure static profile validation without importing a backend,
+installing build tools or reading the runtime lock. Both advisory modes retain
+source snapshots and reject checkout/snapshot changes before a clean result.
+CI configures independent runtime/build jobs across Python 3.11–3.13; a failure
+in one inventory does not cancel the other. No remote workflow run is claimed.
+
+There are **26 additional audit contract cases per repository**, including
+inexact report rejection, unsuppressed findings, malformed build inputs,
+retained-source mutation, CLI selection and independent workflow coverage.
+The combined audit/coverage/build tests passed **160 cases per repository**.
+Full checkout regressions passed **3,393 / 52 skipped / 15 warnings** for Bench
+and **2,617 / 3 skipped / 16 warnings** for paired Scope. Changed-file lint,
+mirror equality and whitespace checks passed.
+
+Live advisory checks on November 30 (America/Chicago) reconciled exact inventories:
+
+| Inventory | Checked / expected | Findings | Skipped |
+|---|---:|---:|---:|
+| Bench build tools | 6 / 6 | 0 | 0 |
+| Scope build tools | 1 / 1 | 0 | 0 |
+| Bench runtime lock selection, all extras/groups | 89 / 89 | 1 | 0 |
+| Scope runtime lock selection, all extras/groups | 53 / 53 | 0 | 0 |
+
+The Bench finding remains `PYSEC-2026-3804` / `CVE-2026-69112` /
+`GHSA-4j2p-28q2-5m79` in optional Accelerate 1.14.0, with no fix version returned.
+It was not suppressed. Reports are under `bench-build-auto-audit`,
+`scope-build-auto-audit`, `bench-runtime-auto-audit` and
+`scope-runtime-auto-audit` in the temporary evidence root above. Audit times
+are retained in UTC (December 1 UTC corresponds to November 30 locally).
+
+Actual offline builds after profile extraction passed all wheel/source gates;
+artifacts and diagnostics are under `bench-audit-dist` / `bench-audit-build-work`
+and `scope-audit-dist` / `scope-audit-build-work`. This follow-up did not rerun
+the entire archive, installed-wheel, browser or cross-platform suites; the earlier
+results above remain scoped to their respective recorded artifacts.
+
+## Follow-up: offline review of retained audits
+
+`scripts/verify_dependency_audit.py` now reconstructs dependency-audit evidence
+without a new advisory lookup. It uses complete recorded marker settings,
+validates source/digest bindings and exact package/report coverage, and recomputes
+findings, counts, stage codes and status. Optional source comparison is explicit.
+Selected runtime packages must occur in the retained public lock; build
+requirements must match the validated build profile. See the
+[reviewer workflow and limitations](DEPENDENCY_AUDIT.md#offline-reviewer-replay).
+
+This adds **75 contract cases per repository**, including cross-environment
+marker replay, rehashed false claims, hidden findings, malformed JSON,
+changed files and symlink rejection. Real isolated CLI tests installed a Python
+audit hook refusing socket operations and subprocess launches; valid clean and
+finding-bearing fixtures still replayed without changing their bundles. This
+is test instrumentation, not an OS-enforced sandbox or arbitrary-code safety claim.
+
+The 235 combined audit/build/replay cases passed in each checkout and in each
+newly extracted source archive. Full checkout regressions passed:
+
+| Check | Passed | Skipped | Warnings |
+|---|---:|---:|---:|
+| Bench, Python 3.13.15 | 3,468 | 52 | 15 |
+| Paired Scope, Python 3.12.13, locked dev/viz environment | 2,692 | 3 | 16 |
+
+All four retained real November 30 audit bundles replayed with exact source-input
+matches. Bench runtime replay still returned exit 1 for its one known finding;
+the other three returned 0. No advisory response was refreshed or finding waived.
+The CI-style cached `uv tool run --offline` replay also passed for Scope runtime.
+Both mirrored implementations matched, changed-file lint and whitespace checks
+passed, and the workflow YAML/two-inventory matrix parsed successfully.
+
+Actual local-wheelhouse builds passed the wheel and exact source/archive gates.
+Evidence is under `bench-replay-dist`, `scope-replay-dist`, their corresponding
+`*-replay-build-work` directories and extracted `*-replay-source` trees. Logs
+are `bench-replay-full.log` and `scope-replay-full.log` in the temporary root.
+This follow-up did not rerun the full archive, installed-wheel, browser or remote
+OS matrix suites. Documentation was updated after artifact verification.
+
+The output explicitly says `authenticated: false` and
+`advisories_refreshed: false`. A replacement self-consistent unsigned bundle is
+not detectable as forged. No issuer identity, actual execution, trusted time,
+freshness, full dependency resolution, agency approval or SLSA level is claimed.
+
+
+## Follow-up: development-only regression workflow
+
+The producer now provides `prepare-regressions`, `check-regressions` and
+`verify-regressions`, with bounded source commitments, explicit synthetic
+provenance declarations and complete external-prediction admission. Every case
+retains a passed/mismatched/abstained outcome. Abstentions fail expectations;
+pending/error/missing rows invalidate the run rather than silently disappearing.
+
+The fixed role `development_regression` is refused by both corpus builders,
+before review filtering or split assignment. Ordinary historical split rules
+are unchanged. This declaration guard is not contamination detection: removing
+metadata, omitting ancestry or using another ingestion path can bypass it.
+
+The six original AI-authored illustrative cases use defanged placeholders and
+Apache-2.0 licensing declarations. Their ordinary review state remains pending;
+no independent label review, observed incident, model execution or measured
+accuracy is claimed. The tutorial's label-based fixtures intentionally retain
+four matches, one mismatch and one abstention. Plans/reports have packaged
+structural schemas; the producer checks full semantics. Scope documents the
+workflow but does not add browser support for these report schemas.
+
+Verification on November 30:
+
+- **57 new producer tests**, including 75 outcome/threshold combinations checked
+  against a separate counting oracle and both structural schemas checked with
+  the installed reference JSON Schema validator.
+- Full Bench checkout: **3,525 passed / 52 skipped / 15 warnings**.
+- Full Bench extracted source archive: **3,519 / 58 / 15**.
+- Paired Scope, locked dev/viz environment: **2,692 / 3 / 16**.
+- Changed-file lint and whitespace checks passed. `uv lock --check --offline`
+  confirmed the runtime lock remains current; only schema inclusion changed
+  in project configuration, not dependency requirements.
+- The hash-pinned local-wheelhouse producer build passed wheel/source gates.
+  Its installed, stdlib-only panel check exercised regression replay, abstention
+  preservation, the corpus guard and both packaged schemas.
+- The installed Scope operational pilot passed against the new producer wheel.
+  The real installed regression CLI replayed the six-case tutorial with
+  `matches_replay: true`, `expectations_met: false`, exit **1** as intended.
+
+Temporary evidence: `regression-demo`, `bench-regression-dist`,
+`bench-regression-build-work`, `bench-regression-source`,
+`installed-regression`, and the `bench-regression-full.log`,
+`bench-regression-archive.log` and `scope-regression-full.log` logs under the
+root above. Scope used the prior `scope-replay-dist` wheel; its runtime code did
+not change in this milestone. No fresh Scope archive/browser/remote OS run is
+claimed. Earlier dependency-audit snapshots remain historical inputs: adding
+schema packaging entries changes Bench's pyproject bytes, so replaying those
+older audits with the current Bench `--source` is correctly a mismatch.
+
+All changes remain unreleased and local. These finite synthetic checks support
+development and community contributions, not held-out accuracy, authentic
+reviewer identity, deployment suitability or government approval.
+
+
+
+## Follow-up: actual offline detector regression runs
+
+LureScope now provides `regressions run` and `regressions verify`. It scores a
+private snapshot of synthetic-declared development cases with the bundled pinned
+data-only detector, passing only text to the scorer. Automatic prediction context
+binds artifact, portable inference source, local scoring-wrapper source and
+declared runtime. The producer exposes validated case loading and in-memory plan
+construction; no dependency requirements changed.
+
+The private five-file bundle retains unredacted cases, plan, predictions, report
+and run record. It is **not privacy-minimized or encrypted by this workflow**.
+POSIX permissions, exact entries, source/model bindings and full score/report
+recomputation are checked. Enforced or invalid production policy modes reject
+before inputs/model loading. Missing public producer capabilities fail clearly
+without downloads, fallback inference or an output bundle. Windows ACLs and
+concurrent hostile filesystem changes are not covered.
+
+The actual six-case run at threshold 0.5 matched five illustrative labels and
+flagged the synthetic `security-reminder` case as fraud. Both run and fresh
+reverification returned exit **1**, `matches_replay: true` and
+`expectations_met: false`. This is preserved development evidence, not an
+estimated false-positive rate, validated labeling result or model improvement.
+No model or threshold was changed to make the small suite pass.
+
+Verification:
+
+| Check | Passed | Skipped | Warnings |
+|---|---:|---:|---:|
+| Bench checkout, Python 3.13.15 | 3,526 | 52 | 15 |
+| Scope paired checkout, Python 3.12.13 / locked dev+viz | 2,727 | 4 | 16 |
+| Scope extracted archive with archived producer | 2,727 | 4 | 16 |
+| Scope separately locked public producer | 2,637 | 94 | 16 |
+
+The new consumer module has 36 collected cases: 35 passed/1 skipped with the
+paired producer, while 5 passed/31 skipped with the public producer. The real
+public-dependency rejection was checked separately. Skips are not evidence of
+public compatibility. The producer adds one read-only in-memory API regression;
+138 focused producer regression/corpus/prediction tests passed from its new
+source archive. The producer plan/report schemas and consumer run schema passed
+reference structural validation; semantic enforcement remains in Python.
+
+Both hash-pinned local-wheelhouse builds passed the wheel and exact source gates.
+Installed checks passed for producer panel/regression operations, consumer
+data-only model scoring/regression replay with model frameworks forbidden, and
+the full offline operational pilot. The consumer installed check confirms the
+new schema is packaged, rejects altered predictions and enforces research mode.
+Changed-file lint and whitespace checks passed. No remote CI, browser rerun,
+full new Bench archive suite, Linux/Windows runner or Docker result is claimed.
+
+Evidence under the temporary root: `bench-local-dist`, `scope-local-dist`,
+corresponding `*-local-build-work` records, `*-local-source` extracted trees,
+`installed-local-scoring`, `scope-local-regression-final` and the
+`*-local-scoring-*.log` files. The early `scope-local-regression-first` was
+a development probe before wrapper changes; its identity is not the final
+implementation. Final CLI summaries are `scope-local-regression-result.json`
+and `scope-local-regression-replay.json`.
+
+This remains unreleased research code. Replaying grading is distinct from
+recomputing model probabilities; neither authenticates the issuer or actual
+historical execution. The next review identified a separate boundary to address:
+the calibration file loaders currently validate IDs/labels but do not consult
+the newly introduced development-regression role.
+
+
+## Follow-up: calibration record admission
+
+Both calibration commands now reject explicitly declared development-regression
+cases and non-null review states other than the exact string `approved` before
+constructing a detector. An approved review cannot override the development role.
+The whole dataset rejects rather than silently filtering rows; diagnostics omit
+record bodies/paths, and an existing policy output stays unchanged. Missing/null
+review remains permitted for legacy records. This is declaration admission, not
+authenticated review, contamination detection, independent sampling or label
+validation. The array-only numerical API remains separate; no policy schema,
+selection formula, identity format or policy-loader behavior changed.
+
+A new regression test first reproduced detector construction on an approved
+development case, then passed with the guard. The producer adds 31 tests covering
+both tasks, malformed review metadata, non-mutation and retained legacy behavior.
+The consumer adds 12 tests covering pre-model rejection and explicit refusal when
+the producer guard is missing. Its existing four-probe compatibility check now
+also rejects absent/no-op admission guards. No dependency requirements changed.
+
+Verification:
+
+| Check | Passed | Skipped | Warnings |
+|---|---:|---:|---:|
+| Bench full checkout, Python 3.13.15 | 3,557 | 52 | 15 |
+| Scope full paired checkout, Python 3.12.13 / locked dev+viz | 2,739 | 4 | 16 |
+| Scope full separately locked public dependency | 2,638 | 105 | 16 |
+| Bench extracted archive, focused calibration/regression/corpus | 169 | 0 | 0 |
+| Scope extracted archive with archived producer, focused bound-policy/compatibility/regression | 107 | 1 | 1 |
+
+Both offline hash-pinned builds passed exact artifact/source gates. Installed
+producer checks passed with optional imports blocked. Installed consumer checks
+passed with model frameworks blocked, including a real CLI check that rejected
+development and pending-review records before model construction while preserving
+existing output. Changed-file lint and whitespace checks passed. No new full
+archive suite, browser, remote CI, Linux/Windows or Docker result is claimed.
+
+Evidence under the existing temporary root: `bench-calibration-dist`,
+`scope-calibration-dist`, corresponding `*-calibration-build-work` records and
+`*-calibration-source` extracted archives, `installed-calibration`, and
+`*-calibration-*.log`. Archive evidence covers the built snapshot; this later
+verification narrative is not part of those exact artifact hashes.
+
+The [scikit-learn threshold-tuning guidance](https://scikit-learn.org/stable/modules/classification_threshold.html)
+warns against reusing training observations for threshold selection. This
+implementation blocks one known declaration-level misuse, not every form of
+data reuse. New external, independently reviewed validation data and coordinated
+release review remain required before operational claims. All changes are local
+and unreleased.
+
+## Follow-up: case-preserving regression change review
+
+The producer now reconstructs baseline and candidate regression runs from one
+exact dataset and the same declared threshold. It retains every case, all nine
+pass/mismatch/abstention transitions, benign/fraud strata and declared lineage
+count. Recovered cases cannot cancel a new failure. `no_new_failures` and
+`candidate_expectations_met` are separate; CLI exit 1 preserves any candidate
+failure even when read-only replay matches. Invalid or mismatched evidence exits 2.
+
+The five bounded inputs are privately staged and originals reread before
+returning. Output is exclusive/private and contains no bodies or local paths,
+but IDs, contexts and hashes may identify material. Temporary snapshots retain
+original text; neither staging nor digests establish encryption, atomic capture,
+issuer authentication, actual execution or trusted time. Self-comparison is
+allowed, without treating it as an independent trial. No statistical significance,
+population accuracy, deployment authorization or new browser support is implied.
+
+The synthetic tutorial now explicitly recovers two cases while breaking a
+previously passing benign case: total matches rise from four to five, but the
+new failure remains visible. Actual CLI verification returned exit 1 with
+`matches_replay: true`, `no_new_failures: false` and
+`candidate_expectations_met: false`. These are artificial label-based scores,
+not observed model improvement. The tutorial driver exits 0 only because the
+expected failing fixture outcomes reproduce.
+
+Verification:
+
+| Check | Passed | Skipped | Warnings |
+|---|---:|---:|---:|
+| Bench full checkout, Python 3.13.15 | 3,623 | 52 | 15 |
+| Scope full paired checkout, Python 3.12.13 / locked dev+viz | 2,739 | 4 | 16 |
+| New Bench archive, focused comparison/regression/calibration-preflight | 198 | 0 | 0 |
+
+The new comparison module has 66 collected/passing tests, covering all 18
+class/status transitions, net-improvement regression visibility, threshold
+boundaries, source/report mutation, redaction, complete coverage, symlinks,
+non-overwrite, no model/network work and reference schema validation.
+
+The producer's hash-pinned offline build passed all source/wheel gates, and the
+installed comparison/schema checks passed with optional imports forbidden. The
+new producer wheel plus the preceding verified consumer wheel passed installed
+data-only model/regression checks and the offline operational pilot. Consumer
+code did not change in this milestone: its new documentation explains how to use
+the producer and explicitly distinguishes prediction comparison from local model
+recomputation. No new consumer build/public-dependency run, full archive suite,
+browser, remote CI, Docker or other-OS result is claimed.
+
+Changed-file lint, whitespace and unchanged-lock validation passed. The new
+producer schema packaging entry changes pyproject bytes, so earlier dependency
+audit source bindings remain historical, not current-source matches. Evidence:
+`bench-change-review-dist`, `bench-change-review-build-work`,
+`bench-change-review-source`, `installed-change-review`,
+`change-review-demo`, and `*-change-review-*.log` under the existing temporary
+root. This verification narrative was appended after building those artifacts.
+
+The implementation follows the documented separation between development
+regressions and broader evaluations, informed by
+[Anthropic's evaluation guidance](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)
+and [NIST's measurement guidance](https://airc.nist.gov/airmf-resources/playbook/measure/).
+Neither source endorses the project. Independent real-world validation and
+coordinated release remain external requirements; all edits are local.
+
+## Follow-up: bounded Authentication-Results interpretation
+
+Seven regression tests reproduced an actual interpretation defect in the Python
+path: comments/quoted values could invent SPF/DKIM/DMARC failure cues, while
+valid spacing and method-version syntax were missed. The browser used the same
+substring pattern. Both now use bounded comment/quote-aware, per-header parsing
+of a documented subset. Literal version-1 failure assertions are distinct from
+unsupported/malformed header interpretation and from authenticated sender results.
+
+Unsupported inputs produce a medium `authentication_results_uninterpreted`
+inspection cue; a partially parsed header contributes no failure assertions.
+Other valid headers remain independently represented. Pass assertions never
+lower risk. Raw gateway/header contents are absent from the new cue and minimized
+proof, with existing historical proofs left unrescored. No network, DNS lookup,
+SPF/DKIM/DMARC verification, gateway-trust configuration or full RFC conformance
+claim is introduced. See [RFC 8601](https://www.rfc-editor.org/rfc/rfc8601.html)
+and the consumer's hardening migration guide for the syntax/trust distinction.
+
+Verification:
+
+| Check | Passed | Skipped | Warnings |
+|---|---:|---:|---:|
+| Scope full paired checkout, Python 3.12.13 / locked dev+viz | 2,809 | 4 | 16 |
+| Scope full separately locked public dependency | 2,708 | 105 | 16 |
+| Scope full extracted archive with archived producer | 2,809 | 4 | 16 |
+| Browser suites, checkout | 157 | 0 | 0 |
+| Browser suites, extracted archive | 157 | 0 | 0 |
+
+The new Python module has 70 collected/passing tests. Shared fixtures contain
+43 explicit cases; a further finite differential test compares 3,003 generated
+inputs across Python and JavaScript. The review caught and corrected Unicode
+case-folding of ASCII property names. Additional coverage exercises 2,000 bounded
+malformed strings, input/depth budgets, untrusted pass assertions, nested messages,
+score/evidence separation, no network, and private proof projection. These finite
+checks are not complete parser equivalence or formal verification.
+
+The first build was correctly rejected because the new JSON fixture was absent
+from the source-archive include list. That list was corrected; failed diagnostics
+remain under `scope-auth-build-work`. Intermediate `scope-auth-final-*` and
+`scope-auth-verified-*` builds are superseded by `scope-auth-complete-dist` and
+`scope-auth-complete-build-work`. The final artifact/source gates passed, including
+21 exact browser reproduction inputs. Installed data-only model/proof checks,
+43 browser vectors and the operational pilot all passed against
+`installed-auth-complete`. Final source extraction is
+`scope-auth-complete-source`; logs are `scope-auth-verified-full.log`,
+`scope-auth-verified-public.log`, `scope-auth-complete-archive.log`,
+`browser-auth-full.log` and `browser-auth-complete-archive.log` under the existing
+temporary root. The focused test reran after a formatting-only test adjustment;
+the final archive suite covers that exact formatted test.
+
+Changed-file lint, whitespace and content-bound script URL checks passed. The
+consumer runtime dependency lock and model artifact are unchanged. The prior
+verified producer wheel was reused; no new Bench full suite/build is claimed.
+No hosted page, release, remote CI, Docker or other-OS run was performed. This
+narrative was appended after the recorded archive build.
+
+A subsequent read-only probe found a separate consistency gap: an unsigned proof
+generated with a review cue was still accepted after its risk tier was changed
+to low. That is not repaired by this parser milestone; it is the next evidence
+validation task. No live message or production decision was involved.
+
+## Follow-up: minimum risk consistency in retained email claims
+
+A synthetic proof carrying an authentication inspection-gap cue was accepted
+after its risk tier was changed from review to low. A failing regression test
+reproduced that admission gap. Proof verification and all six inbox export
+formats now apply a shared lower-bound check to their own stored score/context
+claims. At/above threshold or an executable-attachment cue requires high;
+other cues or the existing 0.6-of-threshold review band require at least review.
+Higher tiers remain allowed. No artifact is rewritten or rescored.
+
+The 85 new tests cover all export formats, unknown future cues, floating-point
+boundaries, malformed claims, a 105-case finite comparison with actual triage,
+publication refusal without replacing retained evidence, and a genuinely signed
+contradictory statement. That statement remains signature-authenticated but
+invalid. One existing low-risk integration fixture had a contradictory leftover
+context cue; the fixture was corrected without removing its assertions.
+
+This applies the distinction between authentication and checking expected claims
+discussed in [SLSA artifact verification](https://slsa.dev/spec/v1.2/verifying-artifacts).
+It is an analogous evidence-validation design, not SLSA provenance or a level
+claim. Historical contradictory artifacts can now fail intake; the format is
+unchanged and absent cues do not establish that an email was fully inspected.
+
+| Check | Passed | Skipped | Warnings |
+|---|---:|---:|---:|
+| Scope paired checkout | 2,894 | 4 | 16 |
+| Scope separately locked public producer | 2,793 | 105 | 16 |
+| Scope extracted source archive, paired archived producer | 2,894 | 4 | 16 |
+
+The pinned offline build and artifact/source gates passed. Actual installed-wheel
+model/proof and operational-pilot checks passed, including all-six-export refusal
+of a downgraded context claim and acceptance after its tier/action were corrected.
+Changed-file lint and whitespace checks passed. The prior verified Bench wheel
+was reused; no new Bench suite/build or browser suite is claimed for this Python
+milestone. Runtime/model dependencies, scoring and triage routing are unchanged.
+
+Artifacts: `scope-risk-claims-dist`, `scope-risk-claims-build-work`,
+`scope-risk-claims-source` and `installed-risk-claims`. Logs:
+`scope-risk-claims-preliminary-full.log`, `scope-risk-claims-public-full.log`,
+`scope-risk-claims-archive-full.log`, under the existing temporary root.
+This narrative was appended after the recorded archive build. A separate browser
+presentation follow-up is underway; this milestone does not claim browser
+validation parity, hosted availability or independent external pilot validation.
+
+## Follow-up: honest browser risk-claim display
+
+Three new browser regression tests reproduced misleading low-risk presentation
+and acceptance of downgraded context claims (after correcting the test predicate
+to the actual v0.2 identifier). LureProof summaries now use neutral styling and
+explicit reported/unverified risk status, including inside a DSSE envelope.
+Bounded admission checks reject contradictory displayed score, label, context,
+risk, clean flag and counters. The viewer does not verify the complete schema,
+per-attack outcomes, source bytes, detector execution or signatures.
+
+Mandatory warnings cannot be removed by omitting an artifact's own limitations.
+They direct reviewers to the full verifier and a separately trusted key. No
+cryptographic verification was added to the browser. This addresses evaluation
+transparency and interface limitations discussed in the
+[NIST AI RMF Measure playbook](https://airc.nist.gov/airmf-resources/playbook/measure/);
+it is not a government usability study, endorsement or conformance claim.
+
+Two Python tests compare 540 finite display-admission combinations with the
+shared Python lower bound and exercise three actual locally generated proofs.
+This includes floating-point boundaries and Unicode code-point length, not an
+exhaustive proof of parser equivalence. Browser tests additionally exercise
+malformed values, contradictory counters, higher tiers and untrusted DSSE.
+
+Verification: Scope paired checkout and extracted source archive each passed
+**2,896 tests, 4 skips, 16 warnings**. Browser checkout and archive each passed
+**160 tests, no failures**. The focused Python/browser and source-archive tests
+passed **7 tests**. Pinned offline build, artifact/source gates, **22 exact browser
+reproduction inputs**, installed browser and installed operational pilot passed.
+Changed-file lint, whitespace and content-bound script URL checks passed.
+The full public-producer Python suite was not rerun for this browser-only runtime
+change; the preceding risk-consistency milestone records its separate result.
+
+Artifacts: `scope-risk-display-dist`, `scope-risk-display-build-work`,
+`scope-risk-display-source`, `installed-risk-display`. Logs:
+`scope-risk-display-full.log`, `scope-risk-display-archive-full.log`,
+`browser-risk-display-full.log`, `browser-risk-display-archive.log`.
+The previous verified producer wheel was reused. No new Bench build/suite, live
+page, actual-browser interaction, external evaluation or deployment is claimed.
+This narrative was appended after the recorded archive build.
+
+## Follow-up: normalized-text holdout admission
+
+A failing test reproduced a duplicate message crossing training/test boundaries
+under different declared lineage IDs. The producer's default cross-generator
+protocol now refuses any such overlap before training any fold. The versioned
+`lower-whitespace-v1` rule compares exact lowercase, whitespace-collapsed strings;
+it does not use digest equality, infer paraphrases or remove/reassign records.
+Historical `legacy_index` mode keeps its records and reports distinct-text overlap.
+
+The 22 new tests exercise exact/case/whitespace duplicates in a later fold,
+all-fold preflight, unchanged inputs/output on refusal, within-partition retention,
+non-semantic limits and inclusive work bounds. This follows the train/evaluation
+separation described in [scikit-learn's cross-validation guidance](https://scikit-learn.org/stable/modules/cross_validation.html),
+not an agency-approved experimental design or absence of unknown contamination.
+
+The real existing **1,072-record** paired study ran locally with no providers or
+new generations. All six folds had zero normalized-text overlap. The strict
+lineage split reproduced AUC 0.786818 / 0.775610 / 0.925620; historical mode
+reproduced 0.582883 / 0.573867 / 0.835222. Historical declared-lineage overlap
+remains 245 / 260 / 294. These are different cohort designs, not a paired model
+improvement or population-performance claim. The original September report is
+unchanged; the new temporary report records inputs, source hashes and runtime.
+
+Verification: **48 focused tests passed** (two known optimizer warnings);
+Bench full checkout **3,645 passed / 52 skipped / 15 warnings**; full extracted
+source archive **3,639 / 58 / 15**. Pinned build, source/wheel gates, installed
+producer negative/positive checks and paired installed Scope model/pilot checks
+passed. Lint and whitespace checks passed. No new Scope runtime/build or full
+Scope/browser suite is claimed for this producer-only change.
+
+Artifacts: `bench-text-guard-dist`, `bench-text-guard-build-work`,
+`bench-text-guard-source`, `installed-text-guard`.
+Logs: `bench-text-guard-full.log`, `bench-text-guard-archive-full.log`,
+`text-guard-lineage-study.log`; study: `text-guard-lineage-study.json`.
+All are under the existing temporary root. The previous verified Scope wheel was
+reused. This narrative was appended after the archive build. A separate ordinary
+callback-mutation isolation follow-up is underway; no adversarial sandbox,
+hosted availability, external adoption or release is claimed.
+
+## Follow-up: cross-generator callback isolation
+
+A failing mutation test reproduced a training adapter clearing its input list
+and changing retained records, corrupting fold accounting and potentially later
+folds. Cross-generator evaluation now validates/detaches its ordinary input
+cohort and gives each training/scoring callback separate nested copies. Targets
+and report counts use retained evaluator records, not callback-mutated objects.
+
+Ten new tests cover training/scoring mutation, nested lists/dictionaries, altered
+IDs/source/labels/text/ancestry, callback failure and invalid late records before
+callbacks. Both split modes retain their intended behavior. The text-leakage test
+helper and installed check now alter the original intended corpus explicitly,
+rather than mistakenly editing detached callback copies. No assertion or
+pre-training rejection was removed.
+
+This extends the existing harness's isolation contract. It does not withhold
+labels: the existing scoring adapter still receives a complete Lure. It is not
+an in-process sandbox or atomic concurrent snapshot, and only trusted Python
+adapters should be used. Subclass identity and schema-external attributes are not
+preserved. Independent data-access/methodology review remains necessary.
+
+| Check | Passed | Skipped | Warnings |
+|---|---:|---:|---:|
+| Focused holdout/isolation tests | 58 | 0 | 2 |
+| Bench full checkout | 3,655 | 52 | 15 |
+| Bench full extracted source archive | 3,649 | 58 | 15 |
+| Scope full checkout paired with updated producer | 2,896 | 4 | 16 |
+
+The pinned offline build and wheel/source gates passed. Actual installed
+producer checks exercised callback mutation and cross-partition duplicate
+refusal with optional model/provider dependencies blocked. Paired installed
+Scope data-only model/proof, operational pilot and browser checks passed.
+Changed-file lint and both repository whitespace checks passed.
+
+The existing 1,072-record model study ran again. All six fold results and the
+parsed corpus digest exactly match the preceding text-guard study; no new
+provider/generation calls were made. This confirms numerical regression behavior
+for that local study, not population generalization or independent evaluation.
+
+Final producer artifacts: `bench-isolation-dist`, `bench-isolation-build-work`,
+`bench-isolation-source`; paired installation: `installed-isolation`.
+The verified consumer remains `scope-risk-display-dist`.
+Logs: `bench-isolation-full.log`, `bench-isolation-archive-full.log`,
+`scope-isolation-paired-full.log`, `isolation-lineage-study.log`.
+Report: `isolation-lineage-study.json`, under the existing temporary root.
+This narrative was appended after the producer archive build.
+
+No push, release, hosted deployment, paid provider call, agency adoption or
+certification was performed. Public producer 0.11.0 still lacks source-branch
+capabilities, so coordinated release review remains necessary. Earlier retained
+dependency-advisory findings have not been dismissed or freshly re-audited by
+this milestone. Independent, consented external pilot validation remains the
+adoption milestone that local implementation cannot substitute for.
+
+## Remaining external work
+
+Independent external pilot validation and coordinated producer/consumer release
+review remain separate requirements, not outcomes of this local milestone.

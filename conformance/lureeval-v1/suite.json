@@ -107,6 +107,195 @@
       "expected": "reject",
       "kind": "receipt",
       "sha256": "54f833e3abdbcbdc914ee9c504b4637a515bea2a62124b1ed772d6886e87c3f9"
+    },
+    {
+      "artifact": "invalid/receipt-few-routes.json",
+      "case_id": "reject-receipt-few-routes",
+      "category": "semantic-integrity",
+      "description": "Reject routing totals inconsistent with labeled confusion counts.",
+      "expected": "reject",
+      "kind": "receipt",
+      "sha256": "e872d47ebd3e5620b3aca903f20c03b3708957aeb6489728f3aa50af569a4e68"
+    },
+    {
+      "artifact": "invalid/receipt-excess-routes.json",
+      "case_id": "reject-receipt-excess-routes",
+      "category": "semantic-integrity",
+      "description": "Reject routing totals inconsistent with labeled confusion counts.",
+      "expected": "reject",
+      "kind": "receipt",
+      "sha256": "85d4c73d255eb87520c9f1c30a3ffc9864dddc921699ab93e18c9b206157f6d9"
+    },
+    {
+      "artifact": "invalid/receipt-boolean-evasion.json",
+      "case_id": "reject-receipt-boolean-evasion",
+      "category": "semantic-integrity",
+      "description": "Reject a boolean substituted for a numeric zero resilience rate.",
+      "expected": "reject",
+      "kind": "receipt",
+      "sha256": "403e80e1748451a4c55eec346cda8bfcbba7560aed851b5c07f685a9b9085a55"
+    },
+    {
+      "artifact": "invalid/receipt-boolean-recovery.json",
+      "case_id": "reject-receipt-boolean-recovery",
+      "category": "semantic-integrity",
+      "description": "Reject a boolean substituted for a numeric zero resilience rate.",
+      "expected": "reject",
+      "kind": "receipt",
+      "sha256": "a0992056545f3d57a445c44fe268bdb4df55cd05750dffc73c575c00736fb988"
+    },
+    {
+      "artifact": "invalid/receipt-oversized-slice.json",
+      "case_id": "reject-receipt-oversized-slice",
+      "category": "semantic-integrity",
+      "description": "Reject a slice larger than the processed population.",
+      "expected": "reject",
+      "kind": "receipt",
+      "sha256": "4e4fa54a3b82cc16da27c16213ede59313222eab342f8e1247b4c1370505c752"
+    },
+    {
+      "artifact": "invalid/receipt-risk-partition-overflow.json",
+      "case_id": "reject-receipt-risk-partition-overflow",
+      "category": "semantic-integrity",
+      "description": "Reject partition slice totals larger than the processed population.",
+      "expected": "reject",
+      "kind": "receipt",
+      "sha256": "af82009d1d6703e1eec8d2558754c1b398d18507e66c0df9359b8e990becfb9c"
+    },
+    {
+      "artifact": "invalid/receipt-source-partition-overflow.json",
+      "case_id": "reject-receipt-source-partition-overflow",
+      "category": "semantic-integrity",
+      "description": "Reject partition slice totals larger than the processed population.",
+      "expected": "reject",
+      "kind": "receipt",
+      "sha256": "121622e2df4432ba614e7a8e10569e96092d9cd26cccfe369e43b3b9c526ed03"
+    },
+    {
+      "artifact": "invalid/aggregate-few-routes.json",
+      "case_id": "reject-aggregate-few-routes",
+      "category": "semantic-integrity",
+      "description": "Reject routing totals inconsistent with labeled confusion counts.",
+      "expected": "reject",
+      "kind": "aggregate",
+      "sha256": "68ed5fc376af58bd2a275f43a396eedeb3d43543595b8bd71754352314201832"
+    },
+    {
+      "artifact": "invalid/aggregate-excess-routes.json",
+      "case_id": "reject-aggregate-excess-routes",
+      "category": "semantic-integrity",
+      "description": "Reject routing totals inconsistent with labeled confusion counts.",
+      "expected": "reject",
+      "kind": "aggregate",
+      "sha256": "f9006f601844a6cdcecf4fb5457e12f45d28ac878829541531be0fe8e30bc86f"
+    },
+    {
+      "artifact": "invalid/aggregate-boolean-evasion.json",
+      "case_id": "reject-aggregate-boolean-evasion",
+      "category": "semantic-integrity",
+      "description": "Reject a boolean substituted for a numeric zero resilience rate.",
+      "expected": "reject",
+      "kind": "aggregate",
+      "sha256": "669a2d1cef406141fae228d9f3fddf1400f7d0617521ead8f4532b6b9d8bb18c"
+    },
+    {
+      "artifact": "invalid/aggregate-boolean-recovery.json",
+      "case_id": "reject-aggregate-boolean-recovery",
+      "category": "semantic-integrity",
+      "description": "Reject a boolean substituted for a numeric zero resilience rate.",
+      "expected": "reject",
+      "kind": "aggregate",
+      "sha256": "52d1a002d977760c9f02ca4a242a6f5d642c3147397a5df948dbc5e6629a02bf"
+    },
+    {
+      "artifact": "invalid/aggregate-oversized-slice.json",
+      "case_id": "reject-aggregate-oversized-slice",
+      "category": "semantic-integrity",
+      "description": "Reject a slice larger than the processed population.",
+      "expected": "reject",
+      "kind": "aggregate",
+      "sha256": "5ccc71191b5a691f4247bb808f4f2cf7563a39772c45e26e07617760fd5409e7"
+    },
+    {
+      "artifact": "invalid/aggregate-risk-partition-overflow.json",
+      "case_id": "reject-aggregate-risk-partition-overflow",
+      "category": "semantic-integrity",
+      "description": "Reject partition slice totals larger than the processed population.",
+      "expected": "reject",
+      "kind": "aggregate",
+      "sha256": "bfed5142c359602c2105bc7431972fbeae10b1c7263dd8f0f723cc0116fed11d"
+    },
+    {
+      "artifact": "invalid/aggregate-source-partition-overflow.json",
+      "case_id": "reject-aggregate-source-partition-overflow",
+      "category": "semantic-integrity",
+      "description": "Reject partition slice totals larger than the processed population.",
+      "expected": "reject",
+      "kind": "aggregate",
+      "sha256": "61560ccc9c5efb153ce2e014561a95b347ac10c98cd5b2b3151737cdf3661b64"
+    },
+    {
+      "artifact": "invalid/receipt-contradictory-pass.json",
+      "case_id": "reject-receipt-contradictory-pass",
+      "category": "semantic-integrity",
+      "description": "Reject a gate verdict inconsistent with its failed-check list.",
+      "expected": "reject",
+      "kind": "receipt",
+      "sha256": "cf18dfba7e583939d1dcb76e0618e3c91d258dbd2792e1a0a2334ce61d3eb03f"
+    },
+    {
+      "artifact": "invalid/receipt-contradictory-fail.json",
+      "case_id": "reject-receipt-contradictory-fail",
+      "category": "semantic-integrity",
+      "description": "Reject a gate verdict inconsistent with its failed-check list.",
+      "expected": "reject",
+      "kind": "receipt",
+      "sha256": "d99f959378a196ad6a8dc4bb4dfe6f87a39695ac508ca37daf14406454e14954"
+    },
+    {
+      "artifact": "invalid/receipt-contradictory-insufficient-evidence.json",
+      "case_id": "reject-receipt-contradictory-insufficient-evidence",
+      "category": "semantic-integrity",
+      "description": "Reject a gate verdict inconsistent with its failed-check list.",
+      "expected": "reject",
+      "kind": "receipt",
+      "sha256": "6d62e9fdea5e0f9d089c1c5ddb11bef16ae37c5cadefff2a84a4a0b7d10a19a2"
+    },
+    {
+      "artifact": "valid/receipt-partial-labels.json",
+      "case_id": "accept-receipt-partial-labels",
+      "category": "semantic-integrity",
+      "description": "Accept feasible partial labeling or overlapping non-partition evidence codes.",
+      "expected": "accept",
+      "kind": "receipt",
+      "sha256": "f7edf4be346a2035fa5bd229cbaf560043f0da15b97aca96b1a09f8233807e32"
+    },
+    {
+      "artifact": "valid/aggregate-partial-labels.json",
+      "case_id": "accept-aggregate-partial-labels",
+      "category": "semantic-integrity",
+      "description": "Accept feasible partial labeling or overlapping non-partition evidence codes.",
+      "expected": "accept",
+      "kind": "aggregate",
+      "sha256": "b372cfb366d38b7d9f4a9aeddedbd367020605a7ff55d8e3526d6590443a5e73"
+    },
+    {
+      "artifact": "valid/receipt-overlapping-evidence-codes.json",
+      "case_id": "accept-receipt-overlapping-evidence-codes",
+      "category": "semantic-integrity",
+      "description": "Accept feasible partial labeling or overlapping non-partition evidence codes.",
+      "expected": "accept",
+      "kind": "receipt",
+      "sha256": "5c77c49f9e1773b6c32735335fd8e1c242b89f0c820217e769cad4a2617af502"
+    },
+    {
+      "artifact": "valid/aggregate-overlapping-evidence-codes.json",
+      "case_id": "accept-aggregate-overlapping-evidence-codes",
+      "category": "semantic-integrity",
+      "description": "Accept feasible partial labeling or overlapping non-partition evidence codes.",
+      "expected": "accept",
+      "kind": "aggregate",
+      "sha256": "74d7fe5933157183aba58ae3265976fc47f2d608c92d4b29d7c17431839385cd"
     }
   ],
   "description": "Language-neutral semantic vectors for accepting valid LureEval v1 receipts and aggregates while rejecting privacy, schema, serialization, and metric tampering.",
@@ -114,5 +303,5 @@
   "schema": "https://github.com/immu4989/lurebench/spec/lureeval-conformance-suite/v1",
   "schema_version": 1,
   "suite_id": "lureeval-v1-semantic",
-  "suite_version": "1.0.0"
+  "suite_version": "1.1.0"
 }

@@ -1,0 +1,2 @@
+# Reviewed build backend; compile the complete tool environment separately from runtime uv.lock.
+hatchling==1.33.0

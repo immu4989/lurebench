@@ -38,10 +38,23 @@ jobs:
           python scripts/verify_release.py "$GITHUB_REF_NAME"
       - name: Build and verify distributions
         run: |
-          uv build
+          python scripts/build_locked.py --work-dir "$RUNNER_TEMP/locked-build" --out-dir dist
           python scripts/check_source_distribution.py dist/lurebench-*.tar.gz --package lurebench
+          python scripts/check_wheel_integrity.py dist/*.whl --package lurebench
           python scripts/check_mandate_wheel.py dist/*.whl --package lurebench
           uvx --from twine==7.0.0 twine check dist/*
+      - name: Retain build inventory and stage evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: lurebench-locked-build-release
+          path: |
+            ${{ runner.temp }}/locked-build/*.json
+            ${{ runner.temp }}/locked-build/*.txt
+            ${{ runner.temp }}/locked-build/*.in
+            ${{ runner.temp }}/locked-build/*.toml
+          if-no-files-found: warn
+          retention-days: 14
       - name: Store distributions
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

@@ -25,7 +25,7 @@ class ForbidOptionalImports(importlib.abc.MetaPathFinder):
         if fullname.split(".", 1)[0] in {
             "torch", "transformers", "sklearn", "numpy", "joblib", "pickle",
             "openai", "anthropic", "huggingface_hub", "httpx", "requests",
-            "binoculars", "accelerate",
+            "binoculars", "accelerate", "inspect_ai", "scipy",
         }:
             raise ImportError("optional dependency forbidden in installed panel check")
         return None
@@ -40,7 +40,7 @@ def check(root: Path) -> None:
         raise ValueError("fresh interpreter required")
     sys.meta_path.insert(0, ForbidOptionalImports())
     sys.path.insert(0, str(root))
-    from lurebench import cli, leaderboard
+    from lurebench import audit, cli, leaderboard
     from lurebench.boundary_container import BoundaryContainerMonitor
     from lurebench.calibration import (
         DetectorBinding,
@@ -48,9 +48,12 @@ def check(root: Path) -> None:
         build_policy,
         clopper_pearson_upper,
         validate_calibration_configuration,
+        validate_calibration_records,
     )
     from lurebench.cli import main
+    from lurebench.conformance import run_conformance_suite
     from lurebench.container_lifecycle import OWNER_LABEL
+    from lurebench.crossgen import cross_generator_provenance
     from lurebench.detectors.binoculars import BinocularsDetector
     from lurebench.detectors.cache import CachedDetector
     from lurebench.detectors.container import ContainerDetector
@@ -72,6 +75,96 @@ def check(root: Path) -> None:
         _UnixHTTPServer,
     )
     from lurebench.schema import Lure, save_jsonl
+
+    class HoldoutRecorder:
+        trained = []
+
+        @classmethod
+        def train(cls, records, task):
+            instance = cls()
+            instance.train_records, instance.test_records = list(records), []
+            cls.trained.append(instance)
+            return instance
+
+        def score(self, record):
+            self.test_records.append(record)
+            return .5
+
+    holdout_records = []
+    for i in range(100):
+        holdout_records.append(Lure(id=f"h{i}", text=f"synthetic human {i}", label=1,
+                                   source="human", typology="phishing"))
+        for generator in ("A", "B"):
+            holdout_records.append(Lure(
+                id=f"{generator}{i}", text=f"synthetic {generator} {i}", label=1,
+                source="ai", typology="phishing", generator=generator,
+                meta={"rewrite_of": f"h{i}"},
+            ))
+    observed_folds = cross_generator_provenance(holdout_records, detector_cls=HoldoutRecorder)
+    if any(fold.overlapping_normalized_texts for fold in observed_folds):
+        raise ValueError("installed holdout found an unexpected synthetic duplicate")
+    last_fold = HoldoutRecorder.trained[-1]
+    original_holdout = [row.to_dict() for row in holdout_records]
+
+    class MutatingHoldout(HoldoutRecorder):
+        @classmethod
+        def train(cls, records, task):
+            instance = super().train(records, task)
+            for row in records:
+                row.id = "modified"
+                row.meta["rewrite_of"] = "modified"
+            records.clear()
+            return instance
+
+        def score(self, record):
+            record.id = "modified"
+            record.source = "human"
+            record.meta["rewrite_of"] = "modified"
+            return .5
+
+    if cross_generator_provenance(holdout_records, detector_cls=MutatingHoldout) != observed_folds:
+        raise ValueError("installed holdout callbacks changed fold accounting")
+    if [row.to_dict() for row in holdout_records] != original_holdout:
+        raise ValueError("installed holdout callbacks changed caller records")
+    train_human = next(row for row in last_fold.train_records if row.source == "human")
+    test_ai = next(row for row in last_fold.test_records if row.source == "ai")
+    test_ai = next(row for row in holdout_records if row.id == test_ai.id)
+    test_ai.text = " \t" + train_human.text.upper() + "\n"
+    HoldoutRecorder.trained = []
+    try:
+        cross_generator_provenance(holdout_records, detector_cls=HoldoutRecorder)
+    except ValueError as exc:
+        if "normalized text overlap" not in str(exc):
+            raise
+    else:
+        raise ValueError("installed holdout accepted cross-partition repeated text")
+    if HoldoutRecorder.trained:
+        raise ValueError("installed holdout started training before complete admission")
+
+    conformance = run_conformance_suite()
+    if (conformance["suite"]["suite_version"] != "1.1.0"
+            or conformance["summary"] != {"total": 33, "passed": 33, "failed": 0,
+                                         "accept_cases": 7, "reject_cases": 26,
+                                         "verdict": "pass"}):
+        raise ValueError("installed LureEval conformance vectors did not reproduce")
+
+    with tempfile.TemporaryDirectory(prefix="lure-audit-install-") as directory:
+        root_path = Path(directory)
+        source = root_path / "source.jsonl"
+        output = root_path / "audit.json"
+        save_jsonl([Lure(id="synthetic-audit", text="synthetic shared text", label=1,
+                        source="human", typology="phishing")], source)
+        arguments = ["audit-splits", "--split", f"train={source}", "--split", f"test={source}",
+                     "--out", str(output)]
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            with patch.object(audit, "MAX_AUDIT_COMPARISONS", 0):
+                if main(arguments) != 1 or output.exists():
+                    raise ValueError("installed audit published an exhausted result")
+            if main(arguments) != 0 or json.loads(output.read_bytes())["passed"] is not False:
+                raise ValueError("installed audit lost complete leakage findings")
+            original = output.read_bytes()
+            if main(arguments) != 1 or output.read_bytes() != original:
+                raise ValueError("installed audit overwrote existing evidence")
 
     identity = 'sha256:' + 'a' * 64
     reference = 'installed-probe:dev'
@@ -291,6 +384,11 @@ def check(root: Path) -> None:
 
     if binomial_cdf(40000, 100000, .5) != 0.:
         raise ValueError("installed binomial recurrence retained a subnormal plateau")
+    if not math.isclose(clopper_pearson_upper(1, 2, 1e-20), 1e-10, rel_tol=2e-13):
+        raise ValueError("installed confidence inversion lost its small probability tail")
+    if not math.isclose(clopper_pearson_upper(1, 2, math.ulp(0.0)),
+                        math.sqrt(math.ulp(0.0)), rel_tol=2e-11):
+        raise ValueError("installed confidence inversion lost its subnormal tail")
     expected_bound = -math.expm1(math.log1p(-.95) / 10000000)
     if not expected_bound <= clopper_pearson_upper(0, 10000000, .95) <= math.nextafter(
         expected_bound, math.inf,
@@ -312,6 +410,16 @@ def check(root: Path) -> None:
         pass
     else:
         raise ValueError("installed calibration preflight accepted invalid diagnostic controls")
+
+    validate_calibration_records([SimpleNamespace(meta={"review": "approved"})])
+    for meta in ({"evaluation_role": "development_regression", "review": "approved"},
+                 {"review": "pending"}, {"review": False}):
+        try:
+            validate_calibration_records([SimpleNamespace(meta=meta)])
+        except ValueError:
+            pass
+        else:
+            raise ValueError("installed calibration admitted explicitly ineligible metadata")
 
     probe = Lure("synthetic", "Synthetic input", 1, "ai", "phishing")
     try:
@@ -528,13 +636,216 @@ def check(root: Path) -> None:
         schema = root / "lurebench/spec/detector-uncertainty-v1.schema.json"
         if not schema.is_file() or json.loads(schema.read_text())["properties"]["schema_version"] != {"const": 1}:
             raise ValueError("installed uncertainty schema is missing")
+    from lurebench.detectors.cache import ReplayDetector
+    from lurebench.predictions import (
+        import_predictions,
+        verify_predictions,
+        write_prediction_template,
+    )
+
+    with tempfile.TemporaryDirectory(prefix="lure-prediction-install-") as directory:
+        work = Path(directory)
+        dataset, predictions = work / "messages.jsonl", work / "predictions.json"
+        records = [Lure("one", "Synthetic positive", 1, "human", "phishing"),
+                   Lure("two", "Synthetic negative", 0, "human", "benign")]
+        save_jsonl(records, dataset)
+        write_prediction_template(dataset, predictions, task="fraud", name="installed", context="test-v1")
+        value = json.loads(predictions.read_bytes())
+        value["records"][0].update(status="scored", score=0.)
+        value["records"][1].update(status="abstained", score=None)
+        predictions.write_text(json.dumps(value))
+        bundle = work / "import"
+        receipt = import_predictions(dataset, predictions, bundle)
+        if not verify_predictions(dataset, predictions, bundle)["matches_replay"]:
+            raise ValueError("installed external predictions did not reproduce")
+        replay = ReplayDetector(str(bundle / "scores.json"), name="installed", task="fraud",
+                                cache_namespace=receipt["detector"]["namespace"])
+        if [replay.score(r) for r in records] != [0., None]:
+            raise ValueError("installed prediction import changed zero or abstention")
+        (bundle / "scores.json").write_bytes(b"{}")
+        if verify_predictions(dataset, predictions, bundle)["matches_replay"]:
+            raise ValueError("installed prediction verification missed altered cache bytes")
+        schema = root / "lurebench/spec/external-predictions-v1.schema.json"
+        if json.loads(schema.read_bytes())["properties"]["schema"] != {"const": "lurebench-predictions-v1"}:
+            raise ValueError("installed external prediction schema missing")
+        from lurebench.inspect_bridge import INSPECT_VERSION, PROFILE
+
+        declaration = {
+            "schema": PROFILE, "task": "fraud", "scorer": "probability",
+            "score_semantics": "positive_class_probability",
+            "dataset_sha256": value["dataset_sha256"],
+        }
+        log = {
+            "version": 2, "status": "success", "total_samples": 2,
+            "eval": {
+                "eval_id": "installed-eval", "run_id": "installed-run",
+                "model": "synthetic/no-model", "dataset": {"samples": 2},
+                "config": {"epochs": 1, "retry_on_error": 0},
+                "packages": {"inspect_ai": INSPECT_VERSION},
+                "metadata": {"lurebench": declaration},
+            },
+            "metadata": {"lurebench": declaration},
+            "results": {
+                "total_samples": 2, "completed_samples": 2,
+                "scores": [{"name": "probability", "scored_samples": 2,
+                            "unscored_samples": 0}],
+            },
+            "samples": [{"id": r.id, "epoch": 1, "input": r.text,
+                         "scores": {"probability": {"value": p}}}
+                        for r, p in zip(records, (0.8, 0.2), strict=True)],
+        }
+        log_path, converted = work / "inspect.json", work / "converted.json"
+        log_path.write_text(json.dumps(log))
+        arguments = ["--dataset", str(dataset), "--log", str(log_path)]
+        command(["convert-inspect-predictions", *arguments, "--out", str(converted)], 0)
+        if not command(["verify-inspect-predictions", *arguments,
+                        "--predictions", str(converted)], 0)["matches_replay"]:
+            raise ValueError("installed Inspect conversion did not reproduce")
+        converted_bundle = work / "converted-import"
+        import_predictions(dataset, converted, converted_bundle)
+        if not verify_predictions(dataset, converted, converted_bundle)["matches_replay"]:
+            raise ValueError("installed Inspect output cannot enter prediction replay")
+        original = converted.read_bytes()
+        log["samples"][0]["scores"]["probability"]["value"] = "C"
+        log_path.write_text(json.dumps(log))
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            if main(["convert-inspect-predictions", *arguments, "--out", str(converted)]) != 2:
+                raise ValueError("installed Inspect conversion accepted a correctness score")
+        if converted.read_bytes() != original:
+            raise ValueError("installed Inspect conversion overwrote retained evidence")
+        schema = root / "lurebench/spec/inspect-probability-profile-v1.schema.json"
+        if json.loads(schema.read_bytes())["properties"]["schema"] != {"const": PROFILE}:
+            raise ValueError("installed Inspect probability declaration schema missing")
+        study = work / "trials"
+        command(["prepare-trials", "--dataset", str(dataset), "--task", "fraud",
+                 "--detector-name", "synthetic", "--context", "installed-study",
+                 "--threshold", "0.5", "--trials", "3", "--out", str(study)], 0)
+        outcomes = json.loads((study / "outcomes.json").read_bytes())
+        for row in outcomes["outcomes"]:
+            if row["id"] == "two":
+                row.update(status="abstained")
+            elif row["trial"] == 3:
+                row.update(status="error", error_code="timeout")
+            else:
+                row.update(status="scored", score=0.9 if row["trial"] == 1 else 0.1)
+        observed = work / "trial-outcomes.json"
+        observed.write_text(json.dumps(outcomes))
+        report_path = work / "trial-report.json"
+        arguments = ["--dataset", str(dataset), "--plan", str(study / "plan.json"),
+                     "--outcomes", str(observed)]
+        report = command(["evaluate-trials", *arguments, "--out", str(report_path)], 1)
+        if (report["state"] != "completed_with_errors"
+                or report["attempts"]["outcomes"] != {
+                    "scored": 2, "abstained": 3, "error": 1, "pending": 0,
+                } or report["case_reliability"]["decision_flip"]["lower_count"] != 1):
+            raise ValueError("installed repeated-trial accounting lost failures or flips")
+        if not command(["verify-trials", *arguments,
+                        "--report", str(report_path)], 0)["matches_replay"]:
+            raise ValueError("installed repeated-trial report did not reproduce")
+        report["study"]["records"] = True
+        report_path.write_text(json.dumps(report))
+        if command(["verify-trials", *arguments,
+                    "--report", str(report_path)], 1)["matches_replay"]:
+            raise ValueError("installed trial replay equated a boolean with a count")
+        outcomes["outcomes"].pop()
+        observed.write_text(json.dumps(outcomes))
+        absent = work / "absent-report.json"
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            if main(["evaluate-trials", *arguments, "--out", str(absent)]) != 2 or absent.exists():
+                raise ValueError("installed trial accounting silently dropped a scheduled slot")
+        for name in ("plan", "outcomes", "report"):
+            schema = root / f"lurebench/spec/trial-{name}-v1.schema.json"
+            if json.loads(schema.read_bytes())["properties"]["schema"] != {
+                "const": f"lurebench-trial-{name}-v1",
+            }:
+                raise ValueError("installed trial schema missing")
+        handoff = work / "handoff"
+        command(["prepare-handoff", "--dataset", str(dataset), "--task", "fraud",
+                 "--detector-name", "synthetic", "--context", "installed-handoff",
+                 "--out", str(handoff)], 0)
+        handoff_args = ["--dataset", str(dataset), "--bundle", str(handoff)]
+        if not command(["verify-handoff", *handoff_args], 0)["matches_replay"]:
+            raise ValueError("installed label-withheld handoff did not reproduce")
+        returned = json.loads((handoff / "share/response-template.json").read_bytes())
+        for row in returned["records"]:
+            row.update(status="abstained", score=None)
+        response, mapped = work / "response.json", work / "mapped.json"
+        response.write_text(json.dumps(returned))
+        handoff_args.extend(["--response", str(response)])
+        command(["convert-handoff", *handoff_args, "--out", str(mapped)], 0)
+        if not command(["verify-handoff-predictions", *handoff_args,
+                        "--predictions", str(mapped)], 0)["matches_replay"]:
+            raise ValueError("installed handoff conversion did not reproduce")
+        if {row["id"] for row in json.loads(mapped.read_bytes())["records"]} != {"one", "two"}:
+            raise ValueError("installed handoff lost private record identity")
+        for name in ("request", "response", "private-plan"):
+            schema = root / f"lurebench/spec/label-withheld-{name}-v1.schema.json"
+            if json.loads(schema.read_bytes())["properties"]["schema"] != {
+                "const": f"lurebench-label-withheld-{name}-v1",
+            }:
+                raise ValueError("installed handoff schema missing")
+    from lurebench.corpus import gate
+    from lurebench.regression_comparison import (
+        verify_regression_comparison,
+        write_regression_comparison,
+    )
+    from lurebench.regressions import (
+        prepare_regressions,
+        verify_regressions,
+        write_regression_report,
+    )
+
+    with tempfile.TemporaryDirectory(prefix="lure-regression-install-") as directory:
+        work = Path(directory)
+        dataset, plan, predictions, report = (
+            work / name for name in ("cases.jsonl", "plan.json", "predictions.json", "report.json")
+        )
+        sample = Lure("regression", "Synthetic installed regression", 1, "ai", "phishing",
+                      generator="synthetic-fixture",
+                      meta={"evaluation_role": "development_regression", "synthetic": True,
+                            "license": "Apache-2.0", "family_id": "synthetic-family",
+                            "label_review": "synthetic_fixture"})
+        save_jsonl([sample], dataset)
+        prepare_regressions(dataset, plan, name="installed", context="synthetic", threshold=.5)
+        write_prediction_template(dataset, predictions, task="fraud",
+                                  name="installed", context="synthetic")
+        value = json.loads(predictions.read_bytes())
+        value["records"][0].update(status="abstained", score=None)
+        predictions.write_text(json.dumps(value))
+        observed = write_regression_report(dataset, plan, predictions, report)
+        if observed["expectations_met"] or observed["counts"]["abstained"] != 1:
+            raise ValueError("installed regression hid abstention")
+        if not verify_regressions(dataset, plan, predictions, report)["matches_replay"]:
+            raise ValueError("installed regression did not reproduce")
+        try:
+            gate([sample])
+        except ValueError:
+            pass
+        else:
+            raise ValueError("installed corpus gate admitted a development regression")
+        comparison_report = work / "comparison.json"
+        inputs = (dataset, plan, predictions, plan, predictions)
+        changes = write_regression_comparison(*inputs, comparison_report)
+        if (not changes["no_new_failures"] or changes["candidate_expectations_met"]
+                or changes["counts"]["unresolved"] != 1):
+            raise ValueError("installed regression comparison hid existing abstention")
+        if not verify_regression_comparison(*inputs, comparison_report)["matches_replay"]:
+            raise ValueError("installed regression comparison did not reproduce")
+        comparison_report.write_bytes(b"{}")
+        if verify_regression_comparison(*inputs, comparison_report)["matches_replay"]:
+            raise ValueError("installed regression comparison accepted altered report")
+        for filename in ("regression-plan-v1", "regression-report-v1", "regression-comparison-v1"):
+            if not (root / "lurebench/spec" / (filename + ".schema.json")).is_file():
+                raise ValueError("installed regression schema missing")
+
     for name, module in tuple(sys.modules.items()):
         if name == "lurebench" or name.startswith("lurebench."):
             location = getattr(module, "__file__", None)
             if not location or not Path(location).resolve().is_relative_to(root):
                 raise ValueError("producer import escaped installed root")
     print("Verified installed evaluation preflight, interval availability, harness isolation, "
-          "panel and uncertainty replay without optional imports")
+          "external/Inspect predictions, handoffs, trials, regressions, panel and uncertainty replay "
+          "without optional imports")
 
 
 if __name__ == "__main__":
