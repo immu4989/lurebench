@@ -635,6 +635,162 @@ dependency-advisory findings have not been dismissed or freshly re-audited by
 this milestone. Independent, consented external pilot validation remains the
 adoption milestone that local implementation cannot substitute for.
 
+## Follow-up: retained dependency alerts and individual Inspect epochs
+
+The retained-alert reconciliation milestone was pushed separately before this
+follow-up. Its extracted-source suites passed **3,717 / 58 skips / 15 warnings**
+for Bench and **2,964 / 4 skips / 16 warnings** for paired Scope. The 68 focused
+comparison tests passed in each repository. Against the retained GitHub snapshots,
+Bench kept one affected Accelerate finding and 18 outside-range comparisons;
+Scope had 44 outside-range comparisons. These were proposed-lock comparisons,
+not new dependency fixes, complete vulnerability audits, default-branch alert
+closures, or proof of installed exposure. No advisory was dismissed.
+
+The subsequent local producer milestone adds a separate Inspect 0.3.291
+case-by-epoch import into the existing trial grid. It binds the exact declared
+plan, dataset and original log; preserves individual scores and native sample
+errors without scores; and rejects missing or duplicate coordinates, unsupported
+outcomes, edits, retries and changed inputs. Aggregate metrics/reductions are
+explicitly not imported or validated. Nothing relaxes the earlier single-epoch
+text-keyed prediction contract.
+
+The pinned SDK ran real synthetic three-epoch tasks with network connections
+blocked: one clean run and one with an intentional sample error. The latter
+retained five scored slots and one error, with both cases' decision flips still
+visible. Its reduced scorer summary had only two cases; importing those summary
+means would not reproduce the six attempts. These are fixture probabilities,
+not model performance. No real model, provider or agency data was used.
+
+Actual verification:
+
+- **257** focused Inspect/trial contract tests passed, including **87** new
+  repeated-epoch conversion cases. Both fraud and provenance task declarations,
+  duplicate text with different outcomes, exact replay, bounds, private outputs,
+  symlinks, ordinary concurrent changes and no SDK/network import were exercised.
+- **5** pinned-SDK reference tests passed in the checkout and again from the
+  extracted source, including the two new actual repeated-epoch runs.
+- The earlier checkout-wide run passed **3,808 / 54 skips / 15 warnings** before
+  the final two duplicate-text cases were added; the focused and archived runs
+  include those cases.
+- The complete extracted Bench source passed **3,804 / 60 skips / 15 warnings**.
+  Extra source-archive skips concern unbundled research data; optional reference
+  tests passed separately rather than being counted as covered by skips.
+- Scope's full paired-source dev/viz suite passed **2,964 / 4 skips / 16 warnings**.
+  Scope runtime code was unchanged; its documentation now explains the separate
+  producer workflow and the absence of browser trial-report validation.
+- Ruff and whitespace checks passed. The existing uv lock check passed with
+  112 packages; no runtime dependency or package version was changed.
+- Hash-pinned offline builds and wheel/source gates passed. The actual installed
+  wheel passed the expanded evaluation smoke outside the checkout with
+  optional frameworks (including Inspect) blocked and Python site loading
+  disabled. It exercised trial conversion, error exit status, replay, downstream
+  evaluation, decision flips, tamper detection and the packaged declaration schema.
+
+Local artifacts/logs are under `/private/tmp/lure-inspect-trials.lzfSWw`;
+`bench-source`, `bench-dist`, `installed` and `reference-archive` retain the
+tested source/wheel, isolated install and SDK-generated logs. The reference SDK
+was installed in a separate test environment, not added as a runtime dependency.
+Temporary files may be removed by the host and are not a permanent public archive.
+
+This follow-up remains local and unreleased. Partial/aborted logs, native NaN
+unscored sentinels, sample limits and scored-and-errored samples remain explicitly
+unsupported. Matching replay does not authenticate execution, prove trial
+independence, validate calibration, hide labels or authorize deployment. The
+Accelerate advisory and coordinated public-producer release requirement remain
+open. No hosted deployment, new Docker/remote-OS run or independent user pilot
+is claimed.
+
+## Follow-up: local repeated-trial evidence review
+
+The next consumer milestone adds a reported/unverified view for
+`lurebench-trial-report-v1`. It separates scored coverage, errors, abstentions,
+pending work, correct/planned responses and answered-only accuracy, with a
+per-trial table and explicitly reported case patterns. The existing workbench
+layout was retained; evidence labels/warnings use larger text and the table has
+a caption, column/row headers and a focusable horizontal-scroll region.
+
+The view checks exact supported fields, integer/work bounds, ratios, class and
+per-trial totals, state, and necessary aggregate constraints on case bounds.
+It cannot reconstruct case membership or authenticate source hashes from an
+aggregate report. Every state remains neutral and unverified, including within
+DSSE. Pending completion ranges are not confidence intervals; absent classes and
+zero answered denominators stay unavailable. The producer's `verify-trials`
+remains the source-based reproduction path.
+
+Actual checks, rather than adoption or compatibility assumptions:
+
+- **1,875** generated two-case/two-trial patterns from the real paired producer
+  were accepted with the correct reported state and without authentication.
+  The finite grid covers scored positive/negative, abstained, error and pending
+  outcomes across both-class and absent-class cohorts. This is bounded coverage,
+  not proof for every possible report or an independent statistical validation.
+- **5** Python tests cover that grid, exact regeneration of the checked-in
+  synthetic tutorial report, and rejection of invented perfect zero-denominator
+  accuracy. The fixture contains no real model output or private message.
+- **166** JavaScript tests passed in the checkout and extracted source, including
+  the new display, malformed/inconsistent claims, ordering, DSSE, browser-global
+  execution and actual UI file-intake rendering. The renderer escapes supplied
+  text, clears old rows, uses producer-specific replay guidance and sends no
+  evidence-upload request in the test.
+- Full paired Scope checkout and extracted-source suites each passed
+  **2,969 / 4 skips / 16 warnings**. The separately installed public-producer
+  suite passed **2,858 / 111 skips / 16 warnings**; those skips are not evidence
+  that public Bench 0.11.0 has the new trial/import capabilities.
+- The hash-pinned offline build, wheel/source gates, and **24** exact browser
+  source-distribution inputs passed. Ruff, whitespace and content-bound script
+  URL checks passed. The evidence script hash is
+  `bae5df5c72c97d3d6e5c6dec9199f761dffe32d5f43a7d8becfa58dfbb868f3a`.
+- Installed local wheels passed browser/model/pilot checks outside the checkout.
+  The model check blocks optional frameworks. A retained real synthetic Inspect
+  run from the previous milestone was evaluated by the installed producer, then
+  parsed by the installed browser asset: five scores, one error, three trial rows,
+  and two decision-flip cases remained visible. Evaluation returned the expected
+  exit **1** for recorded errors; source replay returned **0** with
+  `completed_with_errors`, not a performance pass.
+
+Artifacts are under `/private/tmp/lure-trial-view.om8fRI`: source/wheel builds,
+`scope-source`, isolated `installed`, complete test logs, the tutorial sources,
+and `installed-inspect-trial-report.json`. No paid model calls, external messages,
+push, publication, new hosted behavior or remote-OS testing occurred. Screenshot
+and assistive-technology inspection were not performed; browser automation was
+not installed. JavaScript VM/UI tests do not establish visual or accessibility
+conformance. The website work stayed in the existing local checkout and was not
+registered or published through another host.
+
+## Repeated-trial comparison push verification (2026-12-01)
+
+The same-case baseline/candidate comparison keeps newly observed and recovered
+case patterns separate, even when aggregate accuracy is unchanged. Pending
+evidence stays unresolved; trial ordinals are not paired randomness. This is
+descriptive evidence reconstruction, not significance testing, authenticated
+execution or deployment approval. LureScope's browser supports the aggregate
+trial report, not the more identifying comparison report.
+
+Before pushing the combined Inspect import, repeated-trial browser view and
+comparison changes:
+
+- Full LureBench checkout: **3,867 passed / 54 skipped / 15 warnings**.
+- Full LureScope checkout against the local producer:
+  **2,969 passed / 4 skipped / 16 warnings**.
+- All **166** browser JavaScript tests passed; content-bound script URLs passed.
+- Changed Python files passed Ruff, and both repositories passed whitespace checks.
+- LureBench's dependency lock check passed offline.
+- A fresh hash-pinned offline LureBench build passed wheel and source-distribution
+  gates. Its isolated installation passed the expanded command/replay checks,
+  including comparison generation, exact replay and tampered-report rejection.
+- The installed LureScope browser assets passed their checks alongside that
+  producer. The Scope wheel was the previously verified local milestone build.
+- The synthetic comparison tutorial retained equal 50% answered accuracy on
+  both sides while exposing one newly wrong case and one recovered case.
+
+Logs and the fresh producer package are retained locally under
+`/private/tmp/lure-trial-compare.pZtHxC`. The first build attempt could not access
+the dependency cache; an approved offline retry succeeded. These checks used no
+paid model calls. Skipped optional checks, existing dependency warnings, visual
+and assistive-technology review, external pilot validation, and coordinated
+release review remain limitations. This record does not assert that GitHub CI,
+a main-branch merge, hosted deployment or package publication has occurred.
+
 ## Remaining external work
 
 Independent external pilot validation and coordinated producer/consumer release

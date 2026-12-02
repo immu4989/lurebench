@@ -104,6 +104,10 @@ missing cache coverage before evaluation, and bound new scoring callbacks.
 **Already using Inspect?** The unreleased [probability bridge](docs/INSPECT_BRIDGE.md)
 reuses a reference-tested, complete single-epoch export without rerunning a model.
 It requires explicit probability semantics; generic correctness scores are rejected.
+For repeated epochs, the separate [trial-grid importer](docs/INSPECT_BRIDGE.md#individual-epochs-into-a-trial-study)
+preserves individual results and supported errors instead of importing averages.
+[Compare repeated-trial case patterns](docs/REPEATED_TRIALS.md#compare-a-baseline-and-candidate-without-cancelling-changed-cases)
+to see new failures and recoveries separately, even when aggregate accuracy is unchanged.
 
 **Evaluating an outside supplier?** A [label-withheld handoff](docs/LABEL_WITHHELD_HANDOFF.md)
 separates approved message inputs from truth labels, private metadata and original

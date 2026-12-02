@@ -54,7 +54,12 @@ and repeated-trial support still require separate reviewed semantics and fixture
 Repeated-trial accounting now has a separate local [finite-grid workflow](REPEATED_TRIALS.md),
 including errors, abstentions and explicit pending slots. It does not infer future
 reliability or independently verify actual execution. Population-level repeated-trial
-models, native multi-epoch adapters and independent field studies remain open work.
+models and independent field studies remain open work. A narrow
+[Inspect 0.3.291 multi-epoch profile](INSPECT_BRIDGE.md#individual-epochs-into-a-trial-study)
+now preserves the full declared case/epoch grid and supported native sample errors,
+without using reduced summaries or a text-keyed cache. Pinned no-model reference
+runs exercise both clean and error-containing evidence; partial logs and other
+unsupported failure semantics still require separate review.
 
 A local [label-withheld handoff](LABEL_WITHHELD_HANDOFF.md) now separates approved
 message text from labels, metadata and original IDs/order, then strictly rejoins

@@ -181,6 +181,26 @@ def _cmd_regression_comparison(args: argparse.Namespace) -> int:
         return 2
 
 
+def _cmd_trial_comparison(args: argparse.Namespace) -> int:
+    from .trial_comparison import verify_trial_comparison, write_trial_comparison
+
+    try:
+        sources = tuple(Path(getattr(args, key)) for key in (
+            "dataset", "baseline_plan", "baseline_outcomes", "candidate_plan", "candidate_outcomes"))
+        if args.trial_comparison_operation == "compare":
+            result = write_trial_comparison(*sources, Path(args.out))
+        else:
+            result = verify_trial_comparison(*sources, Path(args.report))
+        print(json.dumps(result, indent=2, allow_nan=False))
+        if args.trial_comparison_operation == "verify":
+            return 0 if result["matches_replay"] else 1
+        return 0 if result["state"] == "completed" else 1
+    except (OSError, ValueError, TypeError, RuntimeError) as exc:
+        print(f"! trial comparison rejected ({type(exc).__name__}); "
+              "no model calls; existing outputs are not overwritten", file=sys.stderr)
+        return 2
+
+
 def _cmd_trials(args: argparse.Namespace) -> int:
     from .trials import prepare_trials, verify_trial_report, write_trial_report
 
@@ -206,6 +226,25 @@ def _cmd_trials(args: argparse.Namespace) -> int:
     except (OSError, ValueError, TypeError, RuntimeError) as exc:
         print(f"! trial {args.trial_operation} failed ({type(exc).__name__}); "
               "no model calls; existing outputs are not overwritten", file=sys.stderr)
+        return 2
+
+
+def _cmd_inspect_trials(args: argparse.Namespace) -> int:
+    from .inspect_trials import convert_inspect_trials, verify_inspect_trials
+
+    try:
+        sources = (Path(args.dataset), Path(args.plan), Path(args.log))
+        if args.inspect_operation == "convert":
+            result = convert_inspect_trials(*sources, Path(args.out))
+        else:
+            result = verify_inspect_trials(*sources, Path(args.bundle))
+        print(json.dumps(result, indent=2, allow_nan=False))
+        if args.inspect_operation == "verify":
+            return 0 if result["matches_replay"] else 1
+        return 0 if result["state"] == "completed" else 1
+    except (OSError, ValueError, TypeError, RuntimeError) as exc:
+        print(f"! Inspect trial conversion failed ({type(exc).__name__}); "
+              "no model or task execution; existing outputs are not overwritten", file=sys.stderr)
         return 2
 
 
@@ -2999,6 +3038,22 @@ def build_parser() -> argparse.ArgumentParser:
         if operation in ("prepare", "convert"):
             p_handoff.add_argument("--out", required=True, help="new private directory or output file")
         p_handoff.set_defaults(func=_cmd_handoff, handoff_operation=operation)
+
+    for operation, command in (("compare", "compare-trials"), ("verify", "verify-trial-comparison")):
+        p_trial_comparison = sub.add_parser(command, help="reproduce same-case repeated-trial changes")
+        for name in ("dataset", "baseline-plan", "baseline-outcomes", "candidate-plan", "candidate-outcomes"):
+            p_trial_comparison.add_argument(f"--{name}", required=True)
+        p_trial_comparison.add_argument("--out" if operation == "compare" else "--report", required=True)
+        p_trial_comparison.set_defaults(func=_cmd_trial_comparison, trial_comparison_operation=operation)
+
+    for operation in ("convert", "verify"):
+        p_inspect_trials = sub.add_parser(f"{operation}-inspect-trials",
+                                         help=f"{operation} individual Inspect epochs offline")
+        for name in ("dataset", "plan", "log"):
+            p_inspect_trials.add_argument(f"--{name}", required=True)
+        p_inspect_trials.add_argument("--out" if operation == "convert" else "--bundle",
+                                     required=True, help="private conversion directory")
+        p_inspect_trials.set_defaults(func=_cmd_inspect_trials, inspect_operation=operation)
 
     for operation in ("convert", "verify"):
         p_inspect = sub.add_parser(f"{operation}-inspect-predictions",

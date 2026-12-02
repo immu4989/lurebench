@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import importlib.abc
 import io
 import json
@@ -720,6 +721,48 @@ def check(root: Path) -> None:
         command(["prepare-trials", "--dataset", str(dataset), "--task", "fraud",
                  "--detector-name", "synthetic", "--context", "installed-study",
                  "--threshold", "0.5", "--trials", "3", "--out", str(study)], 0)
+        from lurebench.inspect_trials import PROFILE as TRIAL_PROFILE
+
+        declaration.update(schema=TRIAL_PROFILE,
+                           plan_sha256=hashlib.sha256((study / "plan.json").read_bytes()).hexdigest())
+        log["eval"]["model"] = "synthetic"
+        log["eval"]["config"]["epochs"] = 3
+        log["total_samples"] = 6
+        log["results"].update(total_samples=6, completed_samples=5)
+        log["samples"] = [
+            {"id": r.id, "epoch": epoch, "input": r.text,
+             "scores": {"probability": {"value": 0.8 if epoch == 1 else 0.2}}}
+            for r in records for epoch in (1, 2, 3)
+        ]
+        log["samples"][-1].update(scores={}, error={
+            "message": "synthetic error", "traceback": "", "traceback_ansi": "",
+        })
+        log_path.write_text(json.dumps(log))
+        trial_bundle = work / "inspect-trials"
+        inspect_arguments = ["--dataset", str(dataset), "--plan", str(study / "plan.json"),
+                             "--log", str(log_path)]
+        converted_trials = command(["convert-inspect-trials", *inspect_arguments,
+                                    "--out", str(trial_bundle)], 1)
+        if converted_trials["counts"] != {"scored": 5, "error": 1, "abstained": 0, "pending": 0}:
+            raise ValueError("installed Inspect trial conversion lost individual outcomes")
+        if not command(["verify-inspect-trials", *inspect_arguments,
+                        "--bundle", str(trial_bundle)], 0)["matches_replay"]:
+            raise ValueError("installed Inspect trial conversion did not reproduce")
+        imported_trials = command([
+            "evaluate-trials", "--dataset", str(dataset), "--plan", str(study / "plan.json"),
+            "--outcomes", str(trial_bundle / "outcomes.json"),
+            "--out", str(work / "inspect-trial-report.json"),
+        ], 1)
+        if imported_trials["case_reliability"]["decision_flip"]["lower_count"] != 2:
+            raise ValueError("installed Inspect trial conversion averaged away flips")
+        retained = (trial_bundle / "outcomes.json").read_bytes()
+        (trial_bundle / "outcomes.json").write_bytes(retained + b" ")
+        if command(["verify-inspect-trials", *inspect_arguments,
+                    "--bundle", str(trial_bundle)], 1)["matches_replay"]:
+            raise ValueError("installed Inspect trial replay ignored changed bytes")
+        schema = root / "lurebench/spec/inspect-trials-profile-v1.schema.json"
+        if json.loads(schema.read_bytes())["properties"]["schema"] != {"const": TRIAL_PROFILE}:
+            raise ValueError("installed Inspect trial declaration schema missing")
         outcomes = json.loads((study / "outcomes.json").read_bytes())
         for row in outcomes["outcomes"]:
             if row["id"] == "two":
@@ -759,6 +802,31 @@ def check(root: Path) -> None:
                 "const": f"lurebench-trial-{name}-v1",
             }:
                 raise ValueError("installed trial schema missing")
+        trial_sources = []
+        for name, probability in (("baseline", .9), ("candidate", .1)):
+            measured = json.loads((study / "outcomes.json").read_bytes())
+            for row in measured["outcomes"]:
+                row.update(status="scored", score=probability)
+            trial_path = work / f"{name}-trial-grid.json"
+            trial_path.write_text(json.dumps(measured))
+            trial_sources.extend([f"--{name}-plan", str(study / "plan.json"),
+                                  f"--{name}-outcomes", str(trial_path)])
+        compare_args = ["--dataset", str(dataset), *trial_sources]
+        comparison_path = work / "trial-comparison.json"
+        compared = command(["compare-trials", *compare_args, "--out", str(comparison_path)], 0)
+        if (compared["case_changes"]["new_any_wrong_response"] != 1 or
+                compared["case_changes"]["removed_any_wrong_response"] != 1):
+            raise ValueError("installed trial comparison cancelled new failures against recoveries")
+        if not command(["verify-trial-comparison", *compare_args,
+                        "--report", str(comparison_path)], 0)["matches_replay"]:
+            raise ValueError("installed trial comparison did not reproduce")
+        comparison_path.write_bytes(comparison_path.read_bytes() + b" ")
+        if command(["verify-trial-comparison", *compare_args,
+                    "--report", str(comparison_path)], 1)["matches_replay"]:
+            raise ValueError("installed trial comparison missed altered report bytes")
+        schema = root / "lurebench/spec/trial-comparison-v1.schema.json"
+        if json.loads(schema.read_bytes())["properties"]["schema"] != {"const": "lurebench-trial-comparison-v1"}:
+            raise ValueError("installed trial comparison schema missing")
         handoff = work / "handoff"
         command(["prepare-handoff", "--dataset", str(dataset), "--task", "fraud",
                  "--detector-name", "synthetic", "--context", "installed-handoff",

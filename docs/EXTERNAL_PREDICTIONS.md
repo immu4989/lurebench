@@ -77,6 +77,9 @@ missing export is not an abstention: leave it pending and repair the export.
 This is a **vendor-neutral interchange**, not a general vendor log parser.
 A separate [Inspect probability bridge](INSPECT_BRIDGE.md) now admits a narrow,
 reference-tested 0.3.291 single-epoch JSON profile with explicit score semantics.
+For repeated epochs, use its [separate trial-grid profile](INSPECT_BRIDGE.md#individual-epochs-into-a-trial-study),
+not this single-outcome cache. Individual probabilities and supported native
+sample errors remain distinct; reductions are not imported.
 It does not convert generic correctness scores or support Promptfoo, garak,
 Defender, other Inspect versions or arbitrary product exports.
 

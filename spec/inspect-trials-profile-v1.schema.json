@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/immu4989/lurebench/spec/inspect-trials-profile-v1.schema.json",
+  "title": "LureBench declared repeated-trial profile for Inspect",
+  "description": "Declaration shape only. Runtime additionally checks the pinned producer, exact plan and dataset, complete case/epoch coordinates, individual probabilities and supported sample errors. Aggregate metrics are not imported or validated.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "task", "scorer", "score_semantics", "dataset_sha256", "plan_sha256"],
+  "properties": {
+    "schema": {"const": "lurebench-inspect-trials-v1"},
+    "task": {"enum": ["fraud", "provenance"]},
+    "scorer": {"type": "string", "minLength": 1, "maxLength": 256},
+    "score_semantics": {"const": "positive_class_probability"},
+    "dataset_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "plan_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}

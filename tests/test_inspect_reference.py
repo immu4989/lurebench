@@ -100,3 +100,74 @@ def test_real_inspect_offline_run_converts_without_task_or_provider_reexecution(
     result = convert_inspect_predictions(FIXTURE / "messages.jsonl", log_path, output)
     assert result["records"] == 2
     assert [r["score"] for r in json.loads(output.read_bytes())["records"]] == [0.8, 0.2]
+
+
+@pytest.mark.parametrize("with_error", [False, True])
+def test_real_repeated_epochs_preserve_individual_results_and_errors(tmp_path, monkeypatch, with_error):
+    import hashlib
+    import socket
+
+    from lurebench.inspect_trials import PROFILE, convert_inspect_trials, verify_inspect_trials
+    from lurebench.trials import evaluate_trials, prepare_trials
+
+    inspect_ai = _reference()
+    from inspect_ai import Task
+    from inspect_ai._util import appdirs
+    from inspect_ai.dataset import Sample
+    from inspect_ai.scorer import Score, mean, scorer
+    from inspect_ai.solver import solver
+
+    monkeypatch.setattr(appdirs, "user_data_path", lambda package: tmp_path / "sdk-data")
+    monkeypatch.setattr(appdirs, "user_cache_path", lambda package: tmp_path / "sdk-cache")
+    def forbidden(*args, **kwargs):
+        raise AssertionError("this reference run must not use a provider or network")
+    for name in ("connect", "connect_ex"):
+        monkeypatch.setattr(socket.socket, name, forbidden)
+    for name in ("create_connection", "getaddrinfo"):
+        monkeypatch.setattr(socket, name, forbidden)
+
+    dataset = FIXTURE / "messages.jsonl"
+    records = load_jsonl(dataset)
+    prepare_trials(dataset, tmp_path / "study", task="fraud", name="mockllm/model",
+                   context="synthetic offline repeated-run reference", trials=3, threshold=0.5)
+    plan = tmp_path / "study/plan.json"
+    declaration = {"schema": PROFILE, "task": "fraud", "scorer": "fraud_probability",
+                   "score_semantics": "positive_class_probability",
+                   "dataset_sha256": hashlib.sha256(dataset.read_bytes()).hexdigest(),
+                   "plan_sha256": hashlib.sha256(plan.read_bytes()).hexdigest()}
+
+    @solver
+    def no_model():
+        async def solve(state, generate):
+            if with_error and state.sample_id == records[1].id and state.epoch == 3:
+                raise RuntimeError("synthetic intentional failure; not model output")
+            state.completed = True
+            return state
+        return solve
+
+    @scorer(metrics=[mean()])
+    def fraud_probability():
+        async def score(state, target):
+            return Score(value=0.8 if state.epoch == 1 else 0.2)
+        return score
+
+    task = Task(dataset=[Sample(id=r.id, input=r.text, target=str(r.label)) for r in records],
+                solver=no_model(), scorer=fraud_probability(), metadata={"lurebench": declaration})
+    logs = inspect_ai.eval(task, model="mockllm/model", epochs=3, retry_on_error=0,
+                           fail_on_error=False, score_on_error=False, log_format="json",
+                           log_dir=str(tmp_path / "logs"), display="none")
+    assert len(logs) == 1 and logs[0].status == "success"
+    assert logs[0].results.completed_samples == 6 - int(with_error)
+    assert not logs[0].stats.model_usage
+    # The SDK stores reduced per-case summaries. Neither these two rows nor
+    # their means can replace the six individual trial coordinates.
+    assert logs[0].results.scores[0].scored_samples == 2
+    monkeypatch.setattr(inspect_ai, "eval", forbidden)
+    log, bundle = Path(logs[0].location), tmp_path / "converted"
+    result = convert_inspect_trials(dataset, plan, log, bundle)
+    assert result["counts"]["scored"] == 6 - int(with_error)
+    assert result["counts"]["error"] == int(with_error)
+    assert verify_inspect_trials(dataset, plan, log, bundle)["matches_replay"]
+    report = evaluate_trials(dataset, plan, bundle / "outcomes.json")
+    assert report["case_reliability"]["decision_flip"]["lower_count"] == 2
+    assert report["state"] == ("completed_with_errors" if with_error else "completed")

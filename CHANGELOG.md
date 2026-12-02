@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Add source-reconstructed repeated-trial change review for the same cases,
+  threshold, task and trial count. Preserve new and recovered case patterns,
+  no-decisions and unresolved pending evidence separately; do not pair trial
+  ordinals or infer significance. Include private exact replay and a synthetic demo.
+
+- Add a separate Inspect 0.3.291 repeated-epoch importer with predeclared trial-plan
+  bindings, exact full-grid coverage, native sample-error retention without scores,
+  private create-only bundles and read-only replay. Aggregate metrics are not
+  imported; partial runs and unsupported outcome semantics reject explicitly.
+
 - Add offline retained Dependabot-alert comparison and exact report replay against
   a reviewed universal lock. Preserve unresolved findings and unsupported cases;
   distinguish proposed-branch versions from default-branch alert resolution.
