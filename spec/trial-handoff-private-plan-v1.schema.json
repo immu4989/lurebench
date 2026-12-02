@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/immu4989/lurebench/spec/trial-handoff-private-plan-v1.schema.json",
+  "title": "LureBench private repeated-trial mapping plan",
+  "description": "KEEP PRIVATE. Contains a secret mapping key and bindings to labeled sources. Not encryption, authentication or trusted preregistration.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "mapping_secret_hex",
+    "dataset_sha256",
+    "trial_plan_sha256",
+    "request_sha256",
+    "template_sha256"
+  ],
+  "properties": {
+    "schema": {
+      "const": "lurebench-trial-handoff-private-plan-v1"
+    },
+    "mapping_secret_hex": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "dataset_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "trial_plan_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "request_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "template_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

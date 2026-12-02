@@ -827,6 +827,63 @@ def check(root: Path) -> None:
         schema = root / "lurebench/spec/trial-comparison-v1.schema.json"
         if json.loads(schema.read_bytes())["properties"]["schema"] != {"const": "lurebench-trial-comparison-v1"}:
             raise ValueError("installed trial comparison schema missing")
+        frequency_path = work / "trial-count-changes.json"
+        frequency = command(["compare-trials", *compare_args, "--count-changes", "--out", str(frequency_path)], 0)
+        if (frequency["schema"] != "lurebench-trial-comparison-v2" or
+                frequency["count_change_summary"]["wrong"] != {
+                    "increased": 1, "decreased": 1, "unchanged": 0, "unresolved": 0}):
+            raise ValueError("installed frequency comparison lost opposite case directions")
+        if not command(["verify-trial-comparison", *compare_args,
+                        "--report", str(frequency_path)], 0)["matches_replay"]:
+            raise ValueError("installed frequency comparison did not reproduce")
+        frequency["cases"][0]["count_changes"]["wrong"]["lower"] = -100
+        frequency_path.write_text(json.dumps(frequency))
+        if command(["verify-trial-comparison", *compare_args,
+                    "--report", str(frequency_path)], 1)["matches_replay"]:
+            raise ValueError("installed frequency replay accepted a forged bound")
+        schema = root / "lurebench/spec/trial-comparison-v2.schema.json"
+        if json.loads(schema.read_bytes())["properties"]["schema"] != {"const": "lurebench-trial-comparison-v2"}:
+            raise ValueError("installed frequency schema missing")
+        trial_handoff = work / "trial-handoff"
+        handoff_args = ["--dataset", str(dataset), "--plan", str(study / "plan.json")]
+        command(["prepare-trial-handoff", *handoff_args, "--out", str(trial_handoff)], 0)
+        handoff_args += ["--handoff", str(trial_handoff)]
+        if not command(["verify-trial-handoff", *handoff_args], 0)["matches_replay"]:
+            raise ValueError("installed trial handoff did not reproduce")
+        share_request = json.loads((trial_handoff / "share/request.json").read_bytes())
+        if (set(share_request) != {"schema", "task", "positive_class", "score_semantics", "detector", "trials", "records"}
+                or any(set(row) != {"id", "text"} for row in share_request["records"])):
+            raise ValueError("installed trial handoff exposed unexpected share fields")
+        response = json.loads((trial_handoff / "share/response-template.json").read_bytes())
+        for index, row in enumerate(response["outcomes"]):
+            status = ("scored", "pending", "error", "abstained", "scored", "scored")[index]
+            row.update(status=status, score=.5 if status == "scored" else None,
+                       error_code="timeout" if status == "error" else None)
+        response["outcomes"].reverse()
+        response_path = work / "trial-handoff-response.json"
+        response_path.write_text(json.dumps(response))
+        handoff_args += ["--response", str(response_path)]
+        converted_handoff = work / "trial-handoff-converted"
+        conversion = command(["convert-trial-handoff", *handoff_args, "--out", str(converted_handoff)], 1)
+        if conversion["counts"] != {"scored": 3, "pending": 1, "error": 1, "abstained": 1}:
+            raise ValueError("installed trial handoff lost a nonresponse")
+        if not command(["verify-trial-handoff-outcomes", *handoff_args,
+                        "--bundle", str(converted_handoff)], 0)["matches_replay"]:
+            raise ValueError("installed handoff outcomes did not reproduce")
+        command(["evaluate-trials", "--dataset", str(dataset), "--plan", str(study / "plan.json"),
+                 "--outcomes", str(converted_handoff / "outcomes.json"),
+                 "--out", str(work / "handoff-trial-report.json")], 1)
+        receipt_path = converted_handoff / "conversion.json"
+        receipt_path.write_bytes(receipt_path.read_bytes() + b" ")
+        if command(["verify-trial-handoff-outcomes", *handoff_args,
+                    "--bundle", str(converted_handoff)], 1)["matches_replay"]:
+            raise ValueError("installed trial handoff accepted changed receipt bytes")
+        for kind in ("request", "response", "private-plan"):
+            schema = root / f"lurebench/spec/trial-handoff-{kind}-v1.schema.json"
+            if json.loads(schema.read_bytes())["properties"]["schema"] != {
+                "const": f"lurebench-trial-handoff-{kind}-v1",
+            }:
+                raise ValueError("installed trial handoff schema missing")
         handoff = work / "handoff"
         command(["prepare-handoff", "--dataset", str(dataset), "--task", "fraud",
                  "--detector-name", "synthetic", "--context", "installed-handoff",

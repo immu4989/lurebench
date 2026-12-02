@@ -62,6 +62,13 @@ Retain the plan with an independent reviewer if preregistration matters. A hash
 does not establish when it was created. Blinding, immutable configuration, fresh
 execution and isolated trial state are not enforced.
 
+For an approved outside evaluator, the separate
+[repeated-trial handoff](LABEL_WITHHELD_HANDOFF.md#repeated-trial-handoff) exports
+opaque IDs and exact message text while retaining labels, source metadata and the
+original plan privately. It rejoins every returned slot, including explicit errors
+and pending work, without a text-keyed cache. This is field withholding, not
+anonymization, secure transport or proof of independent blind execution.
+
 ## 2. Account for every slot
 
 Copy the pending template. Preserve the plan digest, IDs, text digests and integer
@@ -261,3 +268,75 @@ check returns. Trusted ancestors and local hard-link support are required.
 IDs, labels, model contexts and unsalted hashes can be sensitive: this is not a
 redacted or anonymous publication format. LureScope's repeated-trial browser view
 accepts individual trial reports, **not this comparison schema**; use the CLI.
+
+### Detect frequency changes within already-failing cases
+
+An existing failure may become more frequent without changing an “any wrong
+response” flag. For example, `CCCW / CWWW` becoming `CWWW / CCCW` leaves both
+aggregate accuracy (50%) and every binary case pattern unchanged, but exchanges
+one wrong response for three on the first case. Recoveries on another case must
+not hide that change. An opt-in **v2** report adds this descriptive detail:
+
+```sh
+python scripts/run_trial_comparison_demo.py --count-changes --out ./trial-frequency-demo
+lurebench verify-trial-comparison --dataset trial-frequency-demo/messages.jsonl \
+  --baseline-plan trial-frequency-demo/baseline/plan.json \
+  --baseline-outcomes trial-frequency-demo/baseline-observed.json \
+  --candidate-plan trial-frequency-demo/candidate/plan.json \
+  --candidate-outcomes trial-frequency-demo/candidate-observed.json \
+  --report trial-frequency-demo/comparison.json
+```
+
+The tutorial uses fixed synthetic scores, not a detector. For actual approved
+evidence, add `--count-changes` to the existing `compare-trials` command. No new
+inputs, inference calls, dependencies, threshold search or automatic retries are
+introduced. The equal task, threshold, cohort and scheduled trial-count checks
+still apply. Verification selects v1/v2 from the bounded strict report schema,
+then reproduces all content from the original sources, not the supplied totals.
+
+For each case, v2 adds `count_changes` for correct, wrong, abstained, error and
+combined no-decision counts. Each reports an integer candidate-minus-baseline
+range and its direction. If `b` and `c` are the known baseline and candidate
+counts, and `pb` and `pc` their pending slots, the range is:
+
+```text
+lower = c - (b + pb)
+upper = (c + pc) - b
+```
+
+`increased` means every allowed completion has a strictly positive difference;
+`decreased` means every completion is strictly negative; `unchanged` requires
+both bounds to be zero. All other ranges are `unresolved`, including `[0, 2]`
+or `[-2, 0]`: a possible change is not a demonstrated change. An incomplete study
+can still have a definite direction when known counts exceed all possible
+pending reversals. Already recorded abstentions/errors remain distinct terminal
+outcomes; only pending slots vary. Error reductions do not cancel abstention
+increases, and neither is automatically an operational benefit or harm.
+
+`count_change_summary` counts cases in each direction separately for each metric;
+`count_changes_by_expected_class` retains the same counts by task-specific class
+and the number of cases in each class. Empty classes have zero cases, not evidence
+of zero future harm. Directions partition cases **within** a metric, not across
+metrics: no-decision contains both abstention and error, and correct/wrong changes
+can overlap. Reported differences are counts at an equal fixed trial count, not
+estimated future response probabilities or severity-weighted losses.
+
+The bounds are sharp **marginal** bounds over unrestricted terminal completions
+of the two recorded grids: each endpoint is attainable for that one metric.
+Endpoints for different metrics need not be jointly attainable. No pairing of
+trial indices, independence model or shared execution state is inferred, even
+when sources have identical bytes. These are not confidence intervals, p-values,
+or a causal attribution to a model change. The fixed-benchmark/generalized
+performance distinction in [NIST AI 800-3](https://www.nist.gov/publications/expanding-ai-evaluation-toolbox-statistical-models)
+motivates that limit; this is not its statistical-model implementation.
+
+Without the flag, `compare-trials` still produces byte-compatible **v1** reports.
+Existing v1 evidence remains replayable; v2 uses a separate
+[shape schema](../spec/trial-comparison-v2.schema.json) and requires the matching
+unreleased producer. Unknown schemas or malformed JSON reject (exit 2); altered
+valid report content fails exact replay (exit 1). Exit 0 from comparison still
+means completed accounting, **not** no regressions or deployment approval. Source
+and output budgets, create-only private files, sensitive case IDs and labels,
+and read-only replay are unchanged. Added fields may reach structural/byte limits
+earlier; oversized reports fail before publication. Neither comparison version
+is supported by LureScope's browser evidence view.

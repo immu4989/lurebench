@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/immu4989/lurebench/spec/trial-handoff-request-v1.schema.json",
+  "title": "LureBench repeated-trial label-withheld request (unredacted text)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "task",
+    "score_semantics",
+    "positive_class",
+    "detector",
+    "records",
+    "trials"
+  ],
+  "properties": {
+    "schema": {
+      "const": "lurebench-trial-handoff-request-v1"
+    },
+    "task": {
+      "enum": [
+        "fraud",
+        "provenance"
+      ]
+    },
+    "score_semantics": {
+      "const": "positive_class_probability"
+    },
+    "positive_class": {
+      "enum": [
+        "fraud_lure",
+        "ai_authored"
+      ]
+    },
+    "detector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "context"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "context": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      }
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "text"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "trials": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 100
+    }
+  },
+  "description": "Shape only. No original IDs, labels, metadata, private plan digest or threshold are exported. Content remains sensitive and can reveal labels. Use source replay for bindings and complete grid validation."
+}

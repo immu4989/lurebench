@@ -20,7 +20,15 @@ from .trials import (
 )
 
 SCHEMA = "lurebench-trial-comparison-v1"
+COUNT_SCHEMA = "lurebench-trial-comparison-v2"
 MAX_REPORT_BYTES = 16 * 1024 * 1024
+COUNT_METRICS = ("correct", "wrong", "abstained", "error", "no_decision")
+COUNT_DIRECTIONS = ("increased", "decreased", "unchanged", "unresolved")
+COUNT_LIMITATIONS = [
+    "count_change_bounds_cover_pending_completions_not_sampling_uncertainty",
+    "count_change_bounds_are_marginal_not_jointly_attainable_across_metrics",
+    "count_change_directions_are_descriptive_not_universal_benefit_or_harm",
+]
 STATES = ("absent", "present", "unresolved")
 FEATURES = ("all_trials_correct_response", "all_trials_scored", "any_wrong_response",
             "any_no_decision", "decision_flip")
@@ -66,7 +74,32 @@ def _features(counts):
             for key, (lower, upper) in bounds.items()}
 
 
-def compare_trials(dataset, baseline_plan, baseline_outcomes, candidate_plan, candidate_outcomes):
+def _count_changes(before, after):
+    """Sharp marginal candidate-minus-baseline bounds on scheduled trial counts.
+
+    Every pending slot may complete in any of four terminal categories. Extremes
+    for a single metric are attainable; extremes across metrics need not coexist.
+    Trial ordinals and random seeds are deliberately not paired.
+    """
+    result = {}
+    for metric in COUNT_METRICS:
+        left = before[metric] if metric != "no_decision" else before["abstained"] + before["error"]
+        right = after[metric] if metric != "no_decision" else after["abstained"] + after["error"]
+        lower, upper = right - left - before["pending"], right - left + after["pending"]
+        direction = ("increased" if lower > 0 else "decreased" if upper < 0 else
+                     "unchanged" if lower == upper == 0 else "unresolved")
+        result[metric] = {"lower": lower, "upper": upper, "direction": direction}
+    return result
+
+
+def _count_summary():
+    return {metric: dict.fromkeys(COUNT_DIRECTIONS, 0) for metric in COUNT_METRICS}
+
+
+def compare_trials(dataset, baseline_plan, baseline_outcomes, candidate_plan, candidate_outcomes,
+                   *, count_changes=False):
+    if type(count_changes) is not bool:
+        raise ValueError("count-change selection must be boolean")
     paths = dict(zip(("dataset", "baseline_plan", "baseline_outcomes", "candidate_plan", "candidate_outcomes"),
                      map(Path, (dataset, baseline_plan, baseline_outcomes, candidate_plan, candidate_outcomes)),
                      strict=True))
@@ -90,6 +123,8 @@ def compare_trials(dataset, baseline_plan, baseline_outcomes, candidate_plan, ca
     totals = dict.fromkeys(CHANGES, 0)
     by_class = {name: {"cases": 0, **dict.fromkeys(CHANGES, 0)} for name in ("negative", "positive")}
     cases = []
+    count_summary = _count_summary()
+    count_by_class = {name: {"cases": 0, "directions": _count_summary()} for name in ("negative", "positive")}
     directions = {
         "all_trials_correct_response": ("gained_all_trials_correct", "lost_all_trials_correct"),
         "any_wrong_response": ("new_any_wrong_response", "removed_any_wrong_response"),
@@ -116,6 +151,14 @@ def compare_trials(dataset, baseline_plan, baseline_outcomes, candidate_plan, ca
             stratum[change] += 1
         cases.append({"id": record.id, "expected_label": truths[record.id],
                       "baseline": before[record.id], "candidate": after[record.id], "changes": changes})
+        if count_changes:
+            detail = _count_changes(before[record.id], after[record.id])
+            cases[-1]["count_changes"] = detail
+            count_stratum = count_by_class["positive" if truths[record.id] else "negative"]
+            count_stratum["cases"] += 1
+            for metric, delta in detail.items():
+                count_summary[metric][delta["direction"]] += 1
+                count_stratum["directions"][metric][delta["direction"]] += 1
     state = ("incomplete" if "incomplete" in (baseline["state"], candidate["state"]) else
              "completed_with_errors" if "completed_with_errors" in (baseline["state"], candidate["state"])
              else "completed")
@@ -128,13 +171,19 @@ def compare_trials(dataset, baseline_plan, baseline_outcomes, candidate_plan, ca
         "case_changes": totals, "by_expected_class": by_class,
         "pattern_transitions": transitions, "cases": cases, "limitations": list(LIMITATIONS),
     }
+    if count_changes:
+        result.update(schema=COUNT_SCHEMA, count_change_summary=count_summary,
+                      count_changes_by_expected_class=count_by_class)
+        result["limitations"].extend(COUNT_LIMITATIONS)
     if digest != _sha(raw["dataset"]) or _capture(paths) != raw:
         raise ValueError("trial comparison inputs changed during reconstruction")
     return result
 
 
-def write_trial_comparison(dataset, baseline_plan, baseline_outcomes, candidate_plan, candidate_outcomes, output):
-    result = compare_trials(dataset, baseline_plan, baseline_outcomes, candidate_plan, candidate_outcomes)
+def write_trial_comparison(dataset, baseline_plan, baseline_outcomes, candidate_plan, candidate_outcomes, output,
+                           *, count_changes=False):
+    result = compare_trials(dataset, baseline_plan, baseline_outcomes, candidate_plan, candidate_outcomes,
+                            count_changes=count_changes)
     raw = _json_bytes(result)
     if len(raw) > MAX_REPORT_BYTES:
         raise ValueError("trial comparison report exceeds byte limit")
@@ -144,7 +193,11 @@ def write_trial_comparison(dataset, baseline_plan, baseline_outcomes, candidate_
 
 def verify_trial_comparison(dataset, baseline_plan, baseline_outcomes, candidate_plan, candidate_outcomes, report):
     supplied = read_regular_file(Path(report), maximum=MAX_REPORT_BYTES, label="trial comparison report")
-    result = compare_trials(dataset, baseline_plan, baseline_outcomes, candidate_plan, candidate_outcomes)
+    schema = _decode(supplied).get("schema")
+    if schema not in (SCHEMA, COUNT_SCHEMA):
+        raise ValueError("unsupported trial comparison report schema")
+    options = {"count_changes": True} if schema == COUNT_SCHEMA else {}
+    result = compare_trials(dataset, baseline_plan, baseline_outcomes, candidate_plan, candidate_outcomes, **options)
     if read_regular_file(Path(report), maximum=MAX_REPORT_BYTES, label="trial comparison report") != supplied:
         raise ValueError("trial comparison report changed during verification")
     return {"schema": "lurebench-trial-comparison-verification-v1",

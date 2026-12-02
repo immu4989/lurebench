@@ -108,11 +108,15 @@ For repeated epochs, the separate [trial-grid importer](docs/INSPECT_BRIDGE.md#i
 preserves individual results and supported errors instead of importing averages.
 [Compare repeated-trial case patterns](docs/REPEATED_TRIALS.md#compare-a-baseline-and-candidate-without-cancelling-changed-cases)
 to see new failures and recoveries separately, even when aggregate accuracy is unchanged.
+The optional [frequency-sensitive comparison](docs/REPEATED_TRIALS.md#detect-frequency-changes-within-already-failing-cases)
+also exposes increased errors on already-failing cases, with explicit pending-work bounds.
 
 **Evaluating an outside supplier?** A [label-withheld handoff](docs/LABEL_WITHHELD_HANDOFF.md)
 separates approved message inputs from truth labels, private metadata and original
 IDs, then strictly rejoins returned scores. It runs offline; exported message text
 is **not redacted or anonymized** and needs separately approved handling.
+The separate [repeated-trial handoff](docs/LABEL_WITHHELD_HANDOFF.md#repeated-trial-handoff)
+keeps labels private while preserving every returned trial, error, abstention and pending slot.
 
 [Leakage-audit guarantees and limits](docs/LEAKAGE_AUDIT.md) explain exactly what
 a clean split audit establishes, including empty-text and zero-threshold behavior.

@@ -188,7 +188,7 @@ def _cmd_trial_comparison(args: argparse.Namespace) -> int:
         sources = tuple(Path(getattr(args, key)) for key in (
             "dataset", "baseline_plan", "baseline_outcomes", "candidate_plan", "candidate_outcomes"))
         if args.trial_comparison_operation == "compare":
-            result = write_trial_comparison(*sources, Path(args.out))
+            result = write_trial_comparison(*sources, Path(args.out), count_changes=args.count_changes)
         else:
             result = verify_trial_comparison(*sources, Path(args.report))
         print(json.dumps(result, indent=2, allow_nan=False))
@@ -263,6 +263,35 @@ def _cmd_inspect_predictions(args: argparse.Namespace) -> int:
     except (OSError, ValueError, TypeError, RuntimeError) as exc:
         print(f"! Inspect conversion failed ({type(exc).__name__}); "
               "no model or task execution; existing outputs are not overwritten", file=sys.stderr)
+        return 2
+
+
+def _cmd_trial_handoff(args: argparse.Namespace) -> int:
+    from .trial_handoff import (
+        convert_trial_handoff,
+        prepare_trial_handoff,
+        verify_trial_handoff,
+        verify_trial_handoff_outcomes,
+    )
+
+    try:
+        inputs = (Path(args.dataset), Path(args.plan))
+        operation = args.trial_handoff_operation
+        if operation == "prepare":
+            result = prepare_trial_handoff(*inputs, Path(args.out))
+        elif operation == "verify":
+            result = verify_trial_handoff(*inputs, Path(args.handoff))
+        elif operation == "convert":
+            result = convert_trial_handoff(*inputs, Path(args.handoff), Path(args.response), Path(args.out))
+        else:
+            result = verify_trial_handoff_outcomes(*inputs, Path(args.handoff), Path(args.response), Path(args.bundle))
+        print(json.dumps(result, indent=2, allow_nan=False))
+        if "matches_replay" in result:
+            return 0 if result["matches_replay"] else 1
+        return 1 if operation == "convert" and result["state"] != "completed" else 0
+    except (OSError, ValueError, TypeError, RuntimeError) as exc:
+        print(f"! repeated-trial handoff rejected ({type(exc).__name__}); "
+              "no provider calls; existing outputs are not overwritten", file=sys.stderr)
         return 2
 
 
@@ -3039,11 +3068,29 @@ def build_parser() -> argparse.ArgumentParser:
             p_handoff.add_argument("--out", required=True, help="new private directory or output file")
         p_handoff.set_defaults(func=_cmd_handoff, handoff_operation=operation)
 
+    for operation in ("prepare", "verify", "convert", "verify-outcomes"):
+        command = "verify-trial-handoff-outcomes" if operation == "verify-outcomes" else f"{operation}-trial-handoff"
+        p_trial_handoff = sub.add_parser(command, help="retain private labels during a repeated-trial handoff")
+        p_trial_handoff.add_argument("--dataset", required=True)
+        p_trial_handoff.add_argument("--plan", required=True, help="retained original trial plan; keep private")
+        if operation != "prepare":
+            p_trial_handoff.add_argument("--handoff", required=True, help="retained private/share handoff directory")
+        if operation in ("convert", "verify-outcomes"):
+            p_trial_handoff.add_argument("--response", required=True)
+        if operation == "verify-outcomes":
+            p_trial_handoff.add_argument("--bundle", required=True, help="retained converted outcomes directory")
+        if operation in ("prepare", "convert"):
+            p_trial_handoff.add_argument("--out", required=True, help="new private output directory")
+        p_trial_handoff.set_defaults(func=_cmd_trial_handoff, trial_handoff_operation=operation)
+
     for operation, command in (("compare", "compare-trials"), ("verify", "verify-trial-comparison")):
         p_trial_comparison = sub.add_parser(command, help="reproduce same-case repeated-trial changes")
         for name in ("dataset", "baseline-plan", "baseline-outcomes", "candidate-plan", "candidate-outcomes"):
             p_trial_comparison.add_argument(f"--{name}", required=True)
         p_trial_comparison.add_argument("--out" if operation == "compare" else "--report", required=True)
+        if operation == "compare":
+            p_trial_comparison.add_argument("--count-changes", action="store_true",
+                                            help="emit v2 with per-case count-change bounds")
         p_trial_comparison.set_defaults(func=_cmd_trial_comparison, trial_comparison_operation=operation)
 
     for operation in ("convert", "verify"):

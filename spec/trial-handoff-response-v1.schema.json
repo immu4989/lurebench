@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/immu4989/lurebench/spec/trial-handoff-response-v1.schema.json",
+  "title": "LureBench repeated-trial handoff response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "task",
+    "score_semantics",
+    "positive_class",
+    "detector",
+    "trials",
+    "request_sha256",
+    "outcomes"
+  ],
+  "properties": {
+    "schema": {
+      "const": "lurebench-trial-handoff-response-v1"
+    },
+    "task": {
+      "enum": [
+        "fraud",
+        "provenance"
+      ]
+    },
+    "score_semantics": {
+      "const": "positive_class_probability"
+    },
+    "positive_class": {
+      "enum": [
+        "fraud_lure",
+        "ai_authored"
+      ]
+    },
+    "detector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "context"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "context": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      }
+    },
+    "trials": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 100
+    },
+    "request_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "outcomes": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 50000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "text_sha256",
+          "trial",
+          "status",
+          "score",
+          "error_code"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "text_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "trial": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "status": {
+            "enum": [
+              "scored",
+              "abstained",
+              "error",
+              "pending"
+            ]
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "error_code": {
+            "enum": [
+              "timeout",
+              "invalid_output",
+              "unavailable",
+              "other",
+              null
+            ]
+          }
+        },
+        "oneOf": [
+          {
+            "properties": {
+              "status": {
+                "const": "scored"
+              },
+              "score": {
+                "type": "number"
+              },
+              "error_code": {
+                "type": "null"
+              }
+            }
+          },
+          {
+            "properties": {
+              "status": {
+                "enum": [
+                  "abstained",
+                  "pending"
+                ]
+              },
+              "score": {
+                "type": "null"
+              },
+              "error_code": {
+                "type": "null"
+              }
+            }
+          },
+          {
+            "properties": {
+              "status": {
+                "const": "error"
+              },
+              "score": {
+                "type": "null"
+              },
+              "error_code": {
+                "enum": [
+                  "timeout",
+                  "invalid_output",
+                  "unavailable",
+                  "other"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "description": "Shape only. Every opaque ID/trial coordinate is required, including pending, error and abstained slots. Runtime validates bindings, types, outcome semantics and exact grid coverage before private rejoining."
+}

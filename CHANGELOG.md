@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Add a separate label-withheld repeated-trial handoff bound to an existing trial
+  plan: opaque IDs, private mapping, exact full-grid rejoining, explicit errors /
+  abstentions / pending work, source-bound receipts and read-only replay. Reuse
+  trial evaluation and comparison without a text-keyed cache. No uploads,
+  anonymization, execution authentication or sequestered-testbed claims.
+
+- Add opt-in v2 repeated-trial comparisons with per-case correct/wrong, abstention,
+  error and no-decision count-change bounds. Keep increased/decreased cases and
+  unresolved pending completions separate, including when binary patterns and
+  aggregate accuracy are unchanged. Preserve default v1 bytes and replay; these
+  are marginal finite-grid bounds, not significance or deployment approval.
+
 - Add source-reconstructed repeated-trial change review for the same cases,
   threshold, task and trial count. Preserve new and recovered case patterns,
   no-decisions and unresolved pending evidence separately; do not pair trial

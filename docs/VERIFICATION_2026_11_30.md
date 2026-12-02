@@ -791,6 +791,207 @@ and assistive-technology review, external pilot validation, and coordinated
 release review remain limitations. This record does not assert that GitHub CI,
 a main-branch merge, hosted deployment or package publication has occurred.
 
+## Frequency-sensitive repeated-trial comparison follow-up (2026-12-01)
+
+An opt-in `compare-trials --count-changes` v2 report now detects count changes
+within cases whose binary failure patterns did not change. Its synthetic example
+keeps 50% answered accuracy and identical binary patterns on both sides, yet
+exposes one case moving from one to three wrong answers and another recovering.
+Correct, wrong, abstention, error and combined no-decision count directions remain
+separate, with task-specific class summaries.
+
+Candidate-minus-baseline ranges are sharp marginal bounds over unrestricted
+pending completions of the fixed grids, not confidence intervals, jointly
+attainable multi-metric bounds, severity weights or deployment decisions.
+Abstention can be operationally appropriate. An empty class supplies no evidence
+about that class. The default v1 producer remains byte-compatible; strict replay
+dispatch supports both schemas and rejects unknown/malformed schema declarations.
+The browser supports neither comparison schema.
+
+Verification completed locally:
+
+- **86** focused comparison tests passed, including exhaustive independent
+  enumeration of all **625** two-trial partial-grid pairs and their terminal
+  completions, maximum 100-trial endpoints, task polarity, absent classes,
+  unresolved zero-boundary changes, ordinal permutation, forged counts,
+  schema downgrade attempts, bounded I/O and network/framework exclusion.
+- A frozen SHA-256 check reproduces the previously pushed v1 synthetic report:
+  `f943eccea8bcb903c3fa8b9601fd9b9732db4d1877f503c08012527f42530b29`.
+  The old default tutorial and automatic replay still pass unchanged.
+- Full Bench checkout: **3,896 passed / 54 skipped / 15 warnings**.
+  Full extracted source: **3,890 passed / 60 skipped / 15 warnings**.
+  The archive run confirmed imports from the extracted package.
+- Full Scope checkout paired with the local producer:
+  **2,969 passed / 4 skipped / 16 warnings**.
+- Hash-pinned offline Bench builds passed wheel/source gates. The isolated wheel,
+  outside the checkout and without optional model frameworks, passed expanded
+  installed command checks for v1/v2 generation, exact replay and forged bounds.
+  The archive's check script also passed against the same installed package.
+- Installed Scope browser assets from the prior verified local wheel still
+  passed their checks alongside the updated producer. This is not new comparison
+  browser support or verification of a hosted/public package.
+- Ruff, whitespace and offline dependency-lock checks passed. No dependencies
+  were added; schemas and usage examples are included in the source changes.
+
+Retained evidence: `/private/tmp/lure-trial-frequency.CXvOXT`, including the
+synthetic tutorial, complete logs, extracted source and isolated installation.
+The tested Bench wheel SHA-256 is
+`c98006debe4589f67bc13199e3c620abc580af61124fffe9a4d57bfdc6df7906`.
+No paid inference, remote changes, publication or field validation occurred.
+Existing warnings/skips remain explicit; this milestone does not establish
+government adoption, statistical significance or external deployment safety.
+
+## Private repeated-trial handoff follow-up (2026-12-01)
+
+The source producer now offers a separate label-withheld repeated-trial exchange
+bound to an existing trial plan. The share contains opaque, plan-bound HMAC IDs,
+exact message text, explicit task/positive-class semantics, detector context and
+trial count. Original IDs/order, labels, source metadata, threshold and dataset /
+trial-plan digests remain out of the exported fields. This is field withholding,
+not anonymization or proof of a blind, independent evaluation: message content and
+duplicates remain visible, and the private mapping secret is not encrypted.
+
+Conversion retains every scheduled coordinate, including errors, abstentions and
+explicit pending work. It reconstructs the share, privately rejoins IDs and uses
+the existing full-grid evaluator on captured inputs. A separate private receipt
+binds original sources, mapping, request, template, response and converted bytes.
+Read-only verification reproduces both outputs; incomplete/error-filled evidence
+can reproduce without becoming a successful or completed evaluation.
+
+Verification completed locally:
+
+- **218** focused handoff/trial tests passed, covering the new protocol and the
+  unchanged single-response workflow. New coverage includes an independent HMAC
+  reference, withheld fields, fresh mappings, exact source bindings, both task
+  polarities, duplicate text, response permutations, missing/duplicate/foreign
+  coordinates, invalid scores and JSON, private-plan permissions, symlinks,
+  changed inputs/outputs, partial writes, nested-output rejection, schemas,
+  CLI states, and network/model-framework exclusion.
+- Full Bench checkout: **3,969 passed / 54 skipped / 15 warnings**.
+  Full extracted source: **3,963 passed / 60 skipped / 15 warnings**;
+  imports were confirmed to use the extracted package.
+- Full paired Scope checkout: **2,969 passed / 4 skipped / 16 warnings**.
+- The real synthetic tutorial prepared and reproduced six slots with three fixed
+  scores, one timeout, one abstention and one pending result. It made no model
+  call and reported `incomplete`, not a detector-performance claim.
+- A hash-pinned offline Bench build passed source and wheel gates. The expanded
+  check script from the source archive passed against the isolated installed
+  wheel outside the checkout: preparation/share replay, private rejoin,
+  incomplete conversion, exact replay, altered receipt rejection and all three
+  packaged handoff schemas.
+- Installed producer evaluation of the tutorial outcomes reproduced exactly.
+  The installed Scope browser asset displayed three trial rows, the timeout,
+  abstention and pending slot as `Reported incomplete · unverified`, with a
+  neutral tone and no authenticated-signature claim. The existing installed
+  browser asset checks also passed. This is not new browser support for handoff
+  requests, responses, private mappings or conversion receipts.
+- Ruff, whitespace and offline dependency-lock checks passed; no dependencies
+  or paid-provider paths were added.
+
+Evidence is retained under `/private/tmp/lure-trial-handoff.tVUZdM`, including
+complete logs, source/wheel builds, isolated installation and tutorial evidence.
+The tested Bench wheel SHA-256 is
+`9fa87e803a4b8447af14aebc3b21d7292e32086e3c0588055169dbf26926f564`.
+No real private data was exported, no upload or external coordination occurred,
+and no changes were pushed or published. Existing skips/warnings, external pilot
+validation, independent security/methodology review and coordinated release
+remain outside this local verification.
+
+## Offline recipient for label-withheld trials follow-up (2026-12-01)
+
+LureScope now declares its exact bundled model/code/runtime identity, accepts only
+matching approved fraud-task shared requests, and scores each scheduled coordinate
+using a fresh text-only object. It receives neither assessor labels nor the private
+mapping. A new producer-side shared-input admission API validates opaque IDs, exact
+request/template bindings and the complete untouched pending grid without private
+source evidence. Neither admission nor declared identity authenticates a supplier.
+
+The runner is research-only, data-only and deterministic: no custom model, provider,
+score cache, automatic retry or hidden verification calls during the initial run.
+Explicit verification recomputes every coordinate without changing retained files.
+Handled scoring failures and invalid probabilities remain explicit error rows.
+Text, total scheduled text work, JSON and filesystem budgets are enforced before
+model loading/scoring; production-enforcement modes and mismatched declarations
+reject. Repeated deterministic answers are not independent stochastic evidence.
+
+Verification completed locally:
+
+- **254** focused producer handoff/trial tests passed; **68** paired consumer
+  handoff/regression tests passed with **2** expected public-only skips.
+  Coverage includes real portable scoring and private rejoining, text-only scorer
+  inputs, exactly one initial call per coordinate, explicit verification calls,
+  missing capabilities, policy guards, unsupported provenance, identity mismatch,
+  cumulative work limits, invalid scores, execution errors, input/output changes,
+  private permissions, symlinks, partial publication and create-only outputs.
+- Full Bench checkout: **4,005 passed / 54 skipped / 15 warnings**.
+  Full extracted Bench source: **3,999 passed / 60 skipped / 15 warnings**.
+- Full paired Scope checkout and extracted source each passed
+  **3,002 / 5 skips / 16 warnings**. Extracted imports were confirmed to use
+  the extracted producer and consumer packages.
+- The public-producer suite passed **2,868 / 135 skips / 16 warnings** with the
+  installed public Bench 0.11.0 and the existing visualization-enabled environment.
+  Public Bench was confirmed to lack the new handoff module; these skips are not
+  compatibility evidence for unreleased commands. An earlier run erroneously
+  enabled visualization tests in the ordinary environment without Pillow and
+  produced five setup errors; that failure log is retained. No test was weakened
+  or dependency silently installed to obtain the corrected result.
+- The actual synthetic demo used the bundled detector for **6 initial local
+  scoring calls and 6 explicit re-verification calls, with 0 provider calls**.
+  Its response was privately rejoined and its trial report reproduced. This is
+  not held-out accuracy, an external pilot or independent supplier execution.
+- Hash-pinned offline producer/consumer builds passed source and wheel gates,
+  including **24** exact browser source-distribution inputs. Both installed
+  packages passed checks outside the checkouts; the consumer model check blocks
+  executable model frameworks while exercising actual scoring, private rejoin,
+  altered-output rejection and the production-policy guard.
+- The installed evaluator reproduced the retained source demo exactly. Its
+  downstream report displayed through the installed browser as
+  `Reported completed · unverified`, with no authenticated-signature claim.
+  The runner's own bundle is not a browser-supported artifact.
+- Ruff, whitespace and both offline dependency-lock checks passed. No runtime
+  dependencies, paid inference, remote updates, publication or external
+  coordination were added.
+
+Artifacts and complete logs: `/private/tmp/lure-recipient.CYktw4`.
+Tested wheel SHA-256 values:
+
+- Bench: `f36d939837ab1538d5463e03bc5f0c04fae4cfe91eda28333096f13ed4db08f8`
+- Scope: `77d345cdb05781bef1eab6efb3b9a5af786e70fb87bdeed19ea3f077d8ee77b7`
+
+The existing warnings, optional/unreleased skips, local-platform scope, lack of
+execution attestation and need for independent methodology/security review remain
+explicit limitations. No deployment, government adoption or compliance claim is
+established by this local workflow.
+
+## Pre-push verification — 1 December 2026
+
+The consumer's unreleased v2 compatibility profile now exercises seven finite
+capabilities, including repeated-trial accounting, frequency-sensitive comparison
+and private handoff admission/replay. Temporary synthetic evidence is removed on
+success and failure. Fixtures are not model measurements, authenticated execution
+or evidence of suitability for government deployment.
+
+- Full producer checkout: **4,005 passed / 54 skipped / 15 warnings**.
+- Full paired consumer checkout: **3,021 passed / 5 skipped / 16 warnings**.
+- Consumer with the installed public producer: **2,875 passed / 147 skipped /
+  16 warnings**. Its diagnostic correctly returns incompatible; skips do not
+  establish support for the unreleased APIs.
+- Extracted consumer source compatibility tests: **45 passed / 1 warning**.
+  Regression checks cover temporary-file cleanup, type-sensitive references,
+  tamper-blind verifiers, hidden opposing case changes and missing capabilities.
+- The offline consumer package build, 24 exact browser archive inputs, installed
+  browser check and installed portable-model/handoff check all passed. The latter
+  also requires all seven installed producer capabilities, with model construction
+  blocked during the compatibility check.
+- Changed Python files passed Ruff and both diffs passed whitespace checks.
+
+Logs and tested consumer artifacts: `/private/tmp/lure-push-check.NNPyLK`.
+The installed check used the producer wheel already verified in the preceding
+milestone. The tested consumer wheel SHA-256 is
+`ace77713d3682e64228d69a1ea28bdaf56d0bc9295661cd6a1dd9ee110b855e2`.
+This records local checks only, not remote CI, a public release or deployment.
+The coordinated producer/consumer release gap remains unchanged.
+
 ## Remaining external work
 
 Independent external pilot validation and coordinated producer/consumer release
