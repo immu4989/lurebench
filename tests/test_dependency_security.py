@@ -9,6 +9,29 @@ from packaging.version import Version
 ROOT = Path(__file__).parents[1]
 
 
+def test_packaged_pip_constraints_match_reviewed_uv_security_floors():
+    from packaging.requirements import Requirement
+
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    package = project["project"]["name"]
+    source = ROOT / package / "security-constraints.txt"
+    lines = [line for line in source.read_text().splitlines() if line and not line.startswith("#")]
+    expected = project["tool"]["uv"]["constraint-dependencies"]
+    assert lines == sorted(set(lines))
+    assert set(lines) == set(expected)
+    lock = tomllib.loads((ROOT / "uv.lock").read_text())
+    for line in lines:
+        requirement = Requirement(line)
+        assert not requirement.extras and requirement.marker is None and requirement.url is None
+        assert len(list(requirement.specifier)) == 1
+        specifier, = requirement.specifier
+        assert specifier.operator == ">="
+        assert Version(specifier.version).is_prerelease is False
+        versions = [p["version"] for p in lock["package"] if p["name"] == requirement.name]
+        assert versions and all(version in requirement.specifier for version in versions)
+
+
+
 @pytest.mark.parametrize(("name", "minimum"), [
     ("httpx2", "2.12.0"), ("urllib3", "2.8.0"), ("certifi", "2026.10.19"),
     ("filelock", "4.2.1"), ("setuptools", "84.1.0"),

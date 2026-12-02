@@ -1,0 +1,9 @@
+# Explicit pip resolution policy; pass with --constraint, never --requirement.
+# Mirrors reviewed uv security floors, not a complete lock or vulnerability audit.
+# Does not install these packages, upgrade an existing environment automatically,
+# constrain isolated build tools, or fix the unresolved Accelerate advisory.
+certifi>=2026.10.19
+filelock>=4.2.1
+httpx2>=2.12.0
+setuptools>=84.1.0
+urllib3>=2.8.0

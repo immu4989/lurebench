@@ -105,7 +105,8 @@ necessary. The matching unreleased LureScope source branch displays this
 single-study slice report with every group visible and neutral reported/unverified
 status. Its aggregate consistency checks cannot recover membership or authenticate
 hashes; keep source-based CLI replay separate. Its 8 MiB browser intake is smaller
-than the producer's report allowance. Cross-run group comparisons remain CLI-only.
+than the producer's report allowance. Cross-run group comparisons also have an
+unreleased unverified display; source replay remains a separate CLI check.
 
 Try the synthetic counterexample in a new private directory:
 
@@ -206,8 +207,13 @@ python scripts/run_trial_slice_comparison_demo.py --out ./group-change-demo
 Its fixed scores improve pooled answered-only accuracy from 25% to 75%, while
 one group remains at 50% and contains both a newly worsened and a recovered case.
 An expected empty group, missing metadata and pending work remain visible. This
-is not a model performance result. Neither the LureScope browser nor its current
-seven-probe compatibility profile claims support for this report format.
+is not a model performance result. The matching unreleased LureScope browser
+displays this report with separate new/removed-wrong cases, within-case frequency
+directions and class counts. It checks necessary aggregate consistency, not source
+hashes or membership; run the verifier above against all retained inputs. The
+browser's 8 MiB intake limit is smaller than the producer's report allowance, and
+the seven-probe compatibility profile does not cover this format. See the
+[reviewer guide](https://github.com/immu4989/lurescope/blob/feat/lurepermit-lurerange/docs/EVIDENCE_EXPLORER.md#cross-run-operational-group-comparison-claims).
 
 ## Try the synthetic demonstration
 

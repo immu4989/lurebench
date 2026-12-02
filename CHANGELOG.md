@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Package an explicit pip constraints file matching the reviewed uv security
+  floors, with offline resolver tests for direct/transitive conflicts and
+  non-installation of unrequested packages. This opt-in policy does not resolve
+  Accelerate, replace a full lock/audit, or constrain isolated build tools.
+
 - Add source-reconstructed operational-group comparisons for the same cases,
   task, threshold, trial count and ordered group declarations. Preserve worsened
   and recovered case counts separately, along with pending uncertainty and

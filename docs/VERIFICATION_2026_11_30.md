@@ -1154,6 +1154,93 @@ certification, independent external validation, release or hosted deployment is
 claimed. Existing warnings, dependency advisories and public compatibility gaps
 remain unresolved; pushing a feature branch does not clear them.
 
+## Cross-run operational-group browser review — 1 December 2026
+
+Added an unreleased view for `lurebench-trial-slice-comparison-v1`. Every group
+and the whole-study total retain baseline/candidate coverage, correct/planned
+rates, answered accuracy, errors, abstentions and pending work. Newly wrong and
+removed-wrong cases remain separate. Removal need not mean a correct answer:
+the candidate may abstain or error. Expanded tables retain all nine overlapping
+pattern-change categories and all five within-case frequency directions with
+expected-class counts.
+
+The view checks bounded arithmetic, transition marginals, necessary pending
+constraints, class totals and exhaustive group reconciliation. It does not prove
+membership, authenticate hashes or execution, infer population performance,
+select a winner or certify fairness/deployment safety. The design preserves the
+fixed-benchmark versus generalization distinction described in
+[NIST AI 800-3](https://www.nist.gov/publications/expanding-ai-evaluation-toolbox-statistical-models).
+Semantic table headers/captions follow
+[W3C guidance](https://www.w3.org/WAI/tutorials/tables/); no accessibility
+conformance certification is claimed.
+
+Verification:
+
+- Full paired consumer checkout and extracted source: each **3,032 passed /
+  5 skipped / 16 warnings**. Extracted imports were confirmed outside the checkouts.
+- Public producer dependency: **2,875 passed / 149 skipped / 16 warnings**.
+  The existing public-release compatibility gap remains explicit.
+- **Six** producer/browser agreement tests cover exact demo-fixture reproduction,
+  **2,500** finite two-run outcome configurations across class mixtures and both
+  fraud/provenance tasks, plus two maximum **50,000-observation** grids with
+  **100** trials and **32** declared groups. Missing, empty and pending cases stay
+  visible; the finite generated cases are not independent real-world validation.
+- **179** Node tests pass, including malformed/contradictory evidence, class and
+  group reconciliation, impossible offsetting frequency directions, XSS-safe
+  rendering, stale-table clearing and neutral unauthenticated envelopes.
+- An isolated headless Chrome profile used the real file input at **1440px** and
+  **390px** widths. All 7 overview rows, 63 pattern rows and 35 frequency rows
+  rendered; scroll regions were focusable without page-width overflow. Invalid
+  replacement input cleared prior rows. The page made seven local GET requests,
+  no uploads, and raised no script exceptions. Both screenshots were inspected.
+  This is not a screen-reader, cross-browser or complete accessibility audit.
+- Hash-pinned offline package build and isolated installed model/browser checks
+  passed, including the actual comparison fixture and tamper rejection. The
+  source archive includes **28** exact browser reproduction inputs.
+- Final copy explicitly distinguishes removed-wrong from correct answers.
+  Browser tests and isolated Chrome were repeated after this wording refinement;
+  the full-suite run above exercises the same comparison computation.
+- Ruff, whitespace, content-bound script URLs and the offline consumer lock
+  passed. Producer runtime/schema code is unchanged in this milestone; its guide
+  now points to the unreleased consumer view. The prior producer test/build
+  record remains separate, not a claim to rerun its full suite here.
+
+Artifacts, screenshots and complete logs:
+`/private/tmp/lure-group-review.AR2XHc`. An initial generated-test setup passed
+a tuple where the producer requires a JSON-style list; the test setup was fixed,
+not the producer contract. No new dependencies, paid inference, remote mutation,
+push, public release or hosted deployment were performed. Existing warnings,
+dependency findings, public compatibility gaps and independent-review needs remain.
+
+## Explicit pip security constraints and push verification — 1 December 2026
+
+Packaged opt-in pip constraint files mirror the reviewed uv security floors
+without adding core dependencies. Tests reject below-floor direct/transitive
+requirements, accept the floor, and confirm constraints do not install
+unrequested packages. Synthetic wheels are resolved only with offline dry runs
+using the approved local pip 26.1.2 interpreter; they are never installed.
+
+- Full Bench checkout: **4,116 passed / 54 skipped / 15 warnings**.
+- Full paired Scope checkout: **3,035 passed / 5 skipped / 16 warnings**.
+- Focused dependency/pip checks: **13** Bench and **9** Scope tests passed.
+- All **179** browser tests passed again before the requested push.
+- Both pinned offline builds passed; exact constraint-file bytes were confirmed
+  in both wheels and source archives. Both offline locks, Ruff, whitespace and
+  workbench asset stamps passed. No dependency versions were changed.
+- Fresh retained GitHub alerts and exact read-only replay showed **18/19**
+  Bench rows and **44/44** Scope rows outside their supplied affected ranges.
+  Accelerate 1.14.0 remains affected with no reported patched release. Bench's
+  replay exit 1 preserves that finding; it is not a replay failure.
+- Alert snapshots remain private under
+  `/private/tmp/lure-dependency-review.Ow1DTS`, alongside complete test logs.
+  No alert was dismissed; branch changes do not close default-branch alerts.
+
+Constraints require explicit pip selection, are not complete locks or build
+constraints, and do not guarantee installed-environment safety. Optional
+pip-oracle tests skip unless `LURE_PIP_PYTHON` is set; it was explicitly set in
+the runs above. Existing warnings, optional skips and release gaps remain.
+No public package release, deployment or default-branch merge was performed.
+
 ## Remaining external work
 
 Independent external pilot validation and coordinated producer/consumer release

@@ -1,5 +1,54 @@
 # Dependency security review
 
+## Retained alert review — 1 December 2026
+
+A fresh, paginated, read-only GitHub lookup returned 19 open LureBench alerts and
+44 open LureScope alerts. Exact replay against the current local locks found
+18 Bench rows and all 44 Scope rows outside their supplied affected ranges.
+Accelerate 1.14.0 still matched GHSA-4j2p-28q2-5m79; the
+[upstream advisory](https://github.com/advisories/GHSA-4j2p-28q2-5m79)
+still listed no patched release. It remains unresolved.
+
+These are comparisons with the proposed branch, not closure of default-branch
+alerts, a fresh complete vulnerability audit, or proof of runtime reachability.
+No alert was dismissed and no dependency version was changed. Private retained
+snapshots and replay reports are under
+`/private/tmp/lure-dependency-review.Ow1DTS`, not committed to either repository.
+
+## Explicit pip security constraints — 1 December 2026
+
+The unreleased source branch includes `lurebench/security-constraints.txt` in
+its source archive and wheel. It mirrors this project's reviewed uv security
+floors without adding those packages as mandatory runtime dependencies. Ordinary
+pip does **not** discover or enforce this file automatically; pass it explicitly
+when resolving a reviewed checkout, wheel or selected extras:
+
+```sh
+python -m pip install --constraint ./lurebench/security-constraints.txt ".[openai]"
+```
+
+Run from this reviewed checkout in a fresh approved environment. The example
+may download dependencies; no dependencies are downloaded by the constraints
+file itself. Constraints restrict selected versions, not what packages are
+installed. They do not force an existing environment to upgrade, provide a full
+lock or establish that every dependency is vulnerability-free. Never use
+`--no-deps` as a substitute for resolution and verification.
+
+These are installation constraints, **not isolated build constraints**. In
+particular, the optional setuptools floor does not by itself secure a build
+environment. Use the hash-pinned build procedure in
+[BUILD_ENVIRONMENT.md](BUILD_ENVIRONMENT.md); see
+[pip's constraints and build-constraints documentation](https://pip.pypa.io/en/stable/user_guide/#constraints-files).
+They do not resolve the companion optional Accelerate advisory or close GitHub
+alerts. Audit the resulting environment and its selected extras separately.
+
+Tests require exact agreement with uv floors and the reviewed universal lock.
+An opt-in offline check (`LURE_PIP_PYTHON=/absolute/approved/python`) exercises
+real pip resolution with synthetic wheels: old direct/transitive pins reject,
+floor versions resolve, and unrequested packages are not installed. Every run
+uses `--dry-run --no-index --ignore-installed`; no fixture wheel is installed.
+These tests do not certify compatibility of actual third-party packages.
+
 These findings describe this source branch, not an already-published release.
 Dependency resolution is not runtime reachability analysis or a security
 certification. The core harness has no required third-party dependencies.
