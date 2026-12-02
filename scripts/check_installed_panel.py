@@ -884,6 +884,41 @@ def check(root: Path) -> None:
                 "const": f"lurebench-trial-handoff-{kind}-v1",
             }:
                 raise ValueError("installed trial handoff schema missing")
+        slice_plan = work / "trial-slices.json"
+        slice_report = work / "trial-slice-report.json"
+        slice_args = ["--dataset", str(dataset), "--plan", str(study / "plan.json")]
+        command(["prepare-trial-slices", *slice_args, "--field", "meta.reviewed_channel",
+                 "--value", "email", "--value", "sms", "--out", str(slice_plan)], 0)
+        slice_args += ["--slices", str(slice_plan), "--outcomes", str(converted_handoff / "outcomes.json")]
+        partition = command(["evaluate-trial-slices", *slice_args, "--out", str(slice_report)], 1)
+        if (partition["coverage"]["missing"] != 2 or partition["coverage"]["empty_declared_values"] != 2
+                or partition["overall"]["attempts"]["outcomes"] != conversion["counts"]):
+            raise ValueError("installed partition lost missing metadata or handoff outcomes")
+        if not command(["verify-trial-slices", *slice_args, "--report", str(slice_report)], 0)["matches_replay"]:
+            raise ValueError("installed operational partition did not reproduce")
+        slice_report.write_bytes(slice_report.read_bytes() + b" ")
+        if command(["verify-trial-slices", *slice_args, "--report", str(slice_report)], 1)["matches_replay"]:
+            raise ValueError("installed partition ignored altered report bytes")
+        for kind in ("plan", "report"):
+            schema = root / f"lurebench/spec/trial-slice-{kind}-v1.schema.json"
+            if json.loads(schema.read_bytes())["properties"]["schema"] != {"const": f"lurebench-trial-slice-{kind}-v1"}:
+                raise ValueError("installed operational partition schema missing")
+        group_comparison = work / "trial-slice-comparison.json"
+        group_args = [*compare_args, "--baseline-slices", str(slice_plan), "--candidate-slices", str(slice_plan)]
+        grouped = command(["compare-trial-slices", *group_args, "--out", str(group_comparison)], 1)
+        if (grouped["overall"]["case_changes"] != compared["case_changes"]
+                or grouped["coverage"]["missing"] != 2 or grouped["coverage"]["empty_declared_values"] != 2):
+            raise ValueError("installed group comparison lost case changes or missing coverage")
+        if not command(["verify-trial-slice-comparison", *group_args,
+                        "--report", str(group_comparison)], 0)["matches_replay"]:
+            raise ValueError("installed group comparison did not reproduce")
+        group_comparison.write_bytes(group_comparison.read_bytes() + b" ")
+        if command(["verify-trial-slice-comparison", *group_args,
+                    "--report", str(group_comparison)], 1)["matches_replay"]:
+            raise ValueError("installed group comparison ignored changed bytes")
+        group_schema = root / "lurebench/spec/trial-slice-comparison-v1.schema.json"
+        if json.loads(group_schema.read_bytes())["properties"]["schema"] != {"const": "lurebench-trial-slice-comparison-v1"}:
+            raise ValueError("installed group comparison schema missing")
         handoff = work / "handoff"
         command(["prepare-handoff", "--dataset", str(dataset), "--task", "fraud",
                  "--detector-name", "synthetic", "--context", "installed-handoff",

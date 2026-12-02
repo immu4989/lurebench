@@ -1,0 +1,1171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/immu4989/lurebench/spec/trial-slice-comparison-v1.schema.json",
+  "title": "Same-cohort operational repeated-trial changes",
+  "description": "Shape only. Verify against seven exact retained sources. No dropping unmatched groups, causal inference, fairness certification, or deployment pass.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "state",
+    "task",
+    "threshold",
+    "pairing",
+    "field",
+    "sources",
+    "coverage",
+    "groups",
+    "overall",
+    "limitations"
+  ],
+  "properties": {
+    "schema": {
+      "const": "lurebench-trial-slice-comparison-v1"
+    },
+    "state": {
+      "enum": [
+        "incomplete",
+        "completed_with_errors",
+        "completed"
+      ]
+    },
+    "task": {
+      "enum": [
+        "fraud",
+        "provenance"
+      ]
+    },
+    "threshold": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "pairing": {
+      "const": "same_cases_and_partition_not_trialwise_randomization"
+    },
+    "field": {
+      "type": "string",
+      "pattern": "^(language|channel|typology|source|generator|meta\\.[A-Za-z][A-Za-z0-9_]{0,63})$"
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dataset_sha256",
+        "baseline_plan_sha256",
+        "baseline_outcomes_sha256",
+        "baseline_slices_sha256",
+        "candidate_plan_sha256",
+        "candidate_outcomes_sha256",
+        "candidate_slices_sha256"
+      ],
+      "properties": {
+        "dataset_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "baseline_plan_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "baseline_outcomes_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "baseline_slices_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "candidate_plan_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "candidate_outcomes_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "candidate_slices_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "declared",
+        "missing",
+        "invalid",
+        "unlisted",
+        "all_records_in_declared_values",
+        "empty_declared_values"
+      ],
+      "properties": {
+        "declared": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50000
+        },
+        "missing": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50000
+        },
+        "invalid": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50000
+        },
+        "unlisted": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50000
+        },
+        "all_records_in_declared_values": {
+          "type": "boolean"
+        },
+        "empty_declared_values": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 32
+        }
+      }
+    },
+    "groups": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 35,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "value",
+          "state",
+          "study",
+          "baseline",
+          "candidate",
+          "case_changes",
+          "by_expected_class",
+          "pattern_transitions",
+          "count_change_summary",
+          "count_changes_by_expected_class"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "declared",
+              "missing",
+              "invalid",
+              "unlisted"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "state": {
+            "enum": [
+              "incomplete",
+              "completed_with_errors",
+              "completed",
+              "no_records"
+            ]
+          },
+          "study": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "records",
+              "unique_texts",
+              "trials_per_record",
+              "positive_records",
+              "negative_records"
+            ],
+            "properties": {
+              "records": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "unique_texts": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "trials_per_record": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 100
+              },
+              "positive_records": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "negative_records": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              }
+            }
+          },
+          "baseline": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "attempts",
+              "case_reliability"
+            ],
+            "properties": {
+              "state": {
+                "enum": [
+                  "incomplete",
+                  "completed_with_errors",
+                  "completed",
+                  "no_records"
+                ]
+              },
+              "attempts": {
+                "$ref": "#/$defs/sliceSummary"
+              },
+              "case_reliability": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "all_trials_correct_response",
+                  "all_trials_scored",
+                  "any_wrong_response",
+                  "any_no_decision",
+                  "decision_flip",
+                  "positive_cases_with_any_negative_response",
+                  "negative_cases_with_any_positive_response"
+                ],
+                "properties": {
+                  "all_trials_correct_response": {
+                    "$ref": "#/$defs/bounds"
+                  },
+                  "all_trials_scored": {
+                    "$ref": "#/$defs/bounds"
+                  },
+                  "any_wrong_response": {
+                    "$ref": "#/$defs/bounds"
+                  },
+                  "any_no_decision": {
+                    "$ref": "#/$defs/bounds"
+                  },
+                  "decision_flip": {
+                    "$ref": "#/$defs/bounds"
+                  },
+                  "positive_cases_with_any_negative_response": {
+                    "$ref": "#/$defs/bounds"
+                  },
+                  "negative_cases_with_any_positive_response": {
+                    "$ref": "#/$defs/bounds"
+                  }
+                }
+              }
+            }
+          },
+          "candidate": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "attempts",
+              "case_reliability"
+            ],
+            "properties": {
+              "state": {
+                "enum": [
+                  "incomplete",
+                  "completed_with_errors",
+                  "completed",
+                  "no_records"
+                ]
+              },
+              "attempts": {
+                "$ref": "#/$defs/sliceSummary"
+              },
+              "case_reliability": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "all_trials_correct_response",
+                  "all_trials_scored",
+                  "any_wrong_response",
+                  "any_no_decision",
+                  "decision_flip",
+                  "positive_cases_with_any_negative_response",
+                  "negative_cases_with_any_positive_response"
+                ],
+                "properties": {
+                  "all_trials_correct_response": {
+                    "$ref": "#/$defs/bounds"
+                  },
+                  "all_trials_scored": {
+                    "$ref": "#/$defs/bounds"
+                  },
+                  "any_wrong_response": {
+                    "$ref": "#/$defs/bounds"
+                  },
+                  "any_no_decision": {
+                    "$ref": "#/$defs/bounds"
+                  },
+                  "decision_flip": {
+                    "$ref": "#/$defs/bounds"
+                  },
+                  "positive_cases_with_any_negative_response": {
+                    "$ref": "#/$defs/bounds"
+                  },
+                  "negative_cases_with_any_positive_response": {
+                    "$ref": "#/$defs/bounds"
+                  }
+                }
+              }
+            }
+          },
+          "case_changes": {
+            "$ref": "#/$defs/changes"
+          },
+          "by_expected_class": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "negative",
+              "positive"
+            ],
+            "properties": {
+              "negative": {
+                "$ref": "#/$defs/stratum"
+              },
+              "positive": {
+                "$ref": "#/$defs/stratum"
+              }
+            }
+          },
+          "pattern_transitions": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "all_trials_correct_response",
+              "all_trials_scored",
+              "any_wrong_response",
+              "any_no_decision",
+              "decision_flip"
+            ],
+            "properties": {
+              "all_trials_correct_response": {
+                "$ref": "#/$defs/matrix"
+              },
+              "all_trials_scored": {
+                "$ref": "#/$defs/matrix"
+              },
+              "any_wrong_response": {
+                "$ref": "#/$defs/matrix"
+              },
+              "any_no_decision": {
+                "$ref": "#/$defs/matrix"
+              },
+              "decision_flip": {
+                "$ref": "#/$defs/matrix"
+              }
+            }
+          },
+          "count_change_summary": {
+            "$ref": "#/$defs/count_summary"
+          },
+          "count_changes_by_expected_class": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "negative",
+              "positive"
+            ],
+            "properties": {
+              "negative": {
+                "$ref": "#/$defs/count_stratum"
+              },
+              "positive": {
+                "$ref": "#/$defs/count_stratum"
+              }
+            }
+          }
+        }
+      }
+    },
+    "overall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "study",
+        "baseline",
+        "candidate",
+        "case_changes",
+        "by_expected_class",
+        "pattern_transitions",
+        "count_change_summary",
+        "count_changes_by_expected_class"
+      ],
+      "properties": {
+        "study": {
+          "$ref": "#/$defs/study"
+        },
+        "baseline": {
+          "$ref": "#/$defs/run"
+        },
+        "candidate": {
+          "$ref": "#/$defs/run"
+        },
+        "case_changes": {
+          "$ref": "#/$defs/changes"
+        },
+        "by_expected_class": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "negative",
+            "positive"
+          ],
+          "properties": {
+            "negative": {
+              "$ref": "#/$defs/stratum"
+            },
+            "positive": {
+              "$ref": "#/$defs/stratum"
+            }
+          }
+        },
+        "pattern_transitions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "all_trials_correct_response",
+            "all_trials_scored",
+            "any_wrong_response",
+            "any_no_decision",
+            "decision_flip"
+          ],
+          "properties": {
+            "all_trials_correct_response": {
+              "$ref": "#/$defs/matrix"
+            },
+            "all_trials_scored": {
+              "$ref": "#/$defs/matrix"
+            },
+            "any_wrong_response": {
+              "$ref": "#/$defs/matrix"
+            },
+            "any_no_decision": {
+              "$ref": "#/$defs/matrix"
+            },
+            "decision_flip": {
+              "$ref": "#/$defs/matrix"
+            }
+          }
+        },
+        "count_change_summary": {
+          "$ref": "#/$defs/count_summary"
+        },
+        "count_changes_by_expected_class": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "negative",
+            "positive"
+          ],
+          "properties": {
+            "negative": {
+              "$ref": "#/$defs/count_stratum"
+            },
+            "positive": {
+              "$ref": "#/$defs/count_stratum"
+            }
+          }
+        }
+      }
+    },
+    "limitations": {
+      "const": [
+        "finite_same_case_same_partition_comparison_not_population_or_causal_inference",
+        "same_declared_task_threshold_trial_count_not_proof_of_matched_execution",
+        "trial_ordinals_are_not_paired_randomness_or_independent_attempts",
+        "case_changes_overlap_and_worsened_cases_are_not_cancelled_by_recoveries",
+        "count_directions_describe_marginal_pending_completion_bounds_not_significance",
+        "empty_groups_and_unclassified_attributes_remain_visible_not_evidence_of_no_harm",
+        "group_definitions_labels_and_execution_are_supplied_not_authenticated",
+        "declared_values_counts_contexts_and_hashes_are_sensitive_not_anonymized",
+        "no_group_inference_suppression_winner_selection_or_fairness_certification",
+        "quiescent_trusted_inputs_not_atomic_capture_or_hostile_filesystem_safety",
+        "matching_replay_or_complete_coverage_is_not_a_deployment_pass"
+      ]
+    }
+  },
+  "$defs": {
+    "bounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lower_count",
+        "upper_count",
+        "denominator",
+        "lower",
+        "upper"
+      ],
+      "properties": {
+        "lower_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "upper_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "denominator": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "lower": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "upper": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "changes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lost_all_trials_correct",
+        "gained_all_trials_correct",
+        "new_any_wrong_response",
+        "removed_any_wrong_response",
+        "new_any_no_decision",
+        "removed_any_no_decision",
+        "new_decision_flip",
+        "removed_decision_flip",
+        "unresolved_pattern_comparison"
+      ],
+      "properties": {
+        "lost_all_trials_correct": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "gained_all_trials_correct": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "new_any_wrong_response": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "removed_any_wrong_response": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "new_any_no_decision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "removed_any_no_decision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "new_decision_flip": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "removed_decision_flip": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "unresolved_pattern_comparison": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      }
+    },
+    "count_directions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "increased",
+        "decreased",
+        "unchanged",
+        "unresolved"
+      ],
+      "properties": {
+        "increased": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "decreased": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "unchanged": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "unresolved": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      }
+    },
+    "count_stratum": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cases",
+        "directions"
+      ],
+      "properties": {
+        "cases": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "directions": {
+          "$ref": "#/$defs/count_summary"
+        }
+      }
+    },
+    "count_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "correct",
+        "wrong",
+        "abstained",
+        "error",
+        "no_decision"
+      ],
+      "properties": {
+        "correct": {
+          "$ref": "#/$defs/count_directions"
+        },
+        "wrong": {
+          "$ref": "#/$defs/count_directions"
+        },
+        "abstained": {
+          "$ref": "#/$defs/count_directions"
+        },
+        "error": {
+          "$ref": "#/$defs/count_directions"
+        },
+        "no_decision": {
+          "$ref": "#/$defs/count_directions"
+        }
+      }
+    },
+    "detector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "context"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "context": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      }
+    },
+    "matrix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "absent",
+        "present",
+        "unresolved"
+      ],
+      "properties": {
+        "absent": {
+          "$ref": "#/$defs/matrix_row"
+        },
+        "present": {
+          "$ref": "#/$defs/matrix_row"
+        },
+        "unresolved": {
+          "$ref": "#/$defs/matrix_row"
+        }
+      }
+    },
+    "matrix_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "absent",
+        "present",
+        "unresolved"
+      ],
+      "properties": {
+        "absent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "present": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "unresolved": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      }
+    },
+    "rate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "numerator",
+        "denominator",
+        "value"
+      ],
+      "properties": {
+        "numerator": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50000
+        },
+        "denominator": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50000
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "detector",
+        "state",
+        "attempts"
+      ],
+      "properties": {
+        "detector": {
+          "$ref": "#/$defs/detector"
+        },
+        "state": {
+          "enum": [
+            "incomplete",
+            "completed_with_errors",
+            "completed"
+          ]
+        },
+        "attempts": {
+          "$ref": "#/$defs/summary"
+        }
+      }
+    },
+    "sliceSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcomes",
+        "errors",
+        "confusion",
+        "planned_observations",
+        "scored_fraction",
+        "correct_response_fraction",
+        "answered_only_accuracy"
+      ],
+      "properties": {
+        "outcomes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scored",
+            "abstained",
+            "error",
+            "pending"
+          ],
+          "properties": {
+            "scored": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "abstained": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "error": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "pending": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            }
+          }
+        },
+        "errors": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "timeout",
+            "invalid_output",
+            "unavailable",
+            "other"
+          ],
+          "properties": {
+            "timeout": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "invalid_output": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "unavailable": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "other": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            }
+          }
+        },
+        "confusion": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tp",
+            "fp",
+            "tn",
+            "fn"
+          ],
+          "properties": {
+            "tp": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "fp": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "tn": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "fn": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            }
+          }
+        },
+        "planned_observations": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50000
+        },
+        "scored_fraction": {
+          "$ref": "#/$defs/rate"
+        },
+        "correct_response_fraction": {
+          "$ref": "#/$defs/rate"
+        },
+        "answered_only_accuracy": {
+          "$ref": "#/$defs/rate"
+        }
+      }
+    },
+    "stratum": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cases",
+        "lost_all_trials_correct",
+        "gained_all_trials_correct",
+        "new_any_wrong_response",
+        "removed_any_wrong_response",
+        "new_any_no_decision",
+        "removed_any_no_decision",
+        "new_decision_flip",
+        "removed_decision_flip",
+        "unresolved_pattern_comparison"
+      ],
+      "properties": {
+        "cases": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "lost_all_trials_correct": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "gained_all_trials_correct": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "new_any_wrong_response": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "removed_any_wrong_response": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "new_any_no_decision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "removed_any_no_decision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "new_decision_flip": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "removed_decision_flip": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "unresolved_pattern_comparison": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      }
+    },
+    "study": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "records",
+        "unique_texts",
+        "trials_per_record",
+        "positive_records",
+        "negative_records"
+      ],
+      "properties": {
+        "records": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "unique_texts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "trials_per_record": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 100
+        },
+        "positive_records": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "negative_records": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcomes",
+        "errors",
+        "confusion",
+        "planned_observations",
+        "scored_fraction",
+        "correct_response_fraction",
+        "answered_only_accuracy"
+      ],
+      "properties": {
+        "outcomes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scored",
+            "abstained",
+            "error",
+            "pending"
+          ],
+          "properties": {
+            "scored": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "abstained": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "error": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "pending": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            }
+          }
+        },
+        "errors": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "timeout",
+            "invalid_output",
+            "unavailable",
+            "other"
+          ],
+          "properties": {
+            "timeout": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "invalid_output": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "unavailable": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "other": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            }
+          }
+        },
+        "confusion": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tp",
+            "fp",
+            "tn",
+            "fn"
+          ],
+          "properties": {
+            "tp": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "fp": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "tn": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "fn": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            }
+          }
+        },
+        "planned_observations": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50000
+        },
+        "scored_fraction": {
+          "$ref": "#/$defs/rate"
+        },
+        "correct_response_fraction": {
+          "$ref": "#/$defs/rate"
+        },
+        "answered_only_accuracy": {
+          "$ref": "#/$defs/rate"
+        }
+      }
+    }
+  }
+}

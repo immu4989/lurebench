@@ -23,6 +23,192 @@ responses. The first has one always-correct case and no decision flips; the seco
 has no always-correct cases and flips on both. We count actual patterns rather
 than raising a pooled average to a power.
 
+## Examine operational groups without dropping difficult cases
+
+The unreleased `prepare-trial-slices`, `evaluate-trial-slices` and
+`verify-trial-slices` commands add an exhaustive, mutually exclusive partition
+of the same study. An assessor can inspect declared language or channel groups
+instead of relying only on pooled performance.
+
+This design is informed by the [NIST AI RMF Playbook's Measure guidance](https://airc.nist.gov/airmf-resources/playbook/measure/),
+which recommends context-relevant disaggregated evaluation and examination of
+failure concentrations. This finite-grid accounting is an implementation choice,
+not a NIST requirement, endorsement, fairness test or compliance certification.
+Consult affected communities and domain/privacy experts when choosing groups.
+
+Declare expected categories **before observing results**; retain the declaration
+with an independent reviewer if timing matters. The tool cannot prove prior
+registration or prevent outcome-driven selection. It never infers attributes.
+
+```sh
+lurebench prepare-trial-slices --dataset private-heldout.jsonl \
+  --plan private-study/plan.json --field meta.reviewed_language \
+  --value en --value es --value fr --out private-slices.json
+lurebench evaluate-trial-slices --dataset private-heldout.jsonl \
+  --plan private-study/plan.json --slices private-slices.json \
+  --outcomes observed-outcomes.json --out private-slice-report.json
+lurebench verify-trial-slices --dataset private-heldout.jsonl \
+  --plan private-study/plan.json --slices private-slices.json \
+  --outcomes observed-outcomes.json --report private-slice-report.json
+```
+
+Supported selectors are `language`, `channel`, `typology`, `source`, `generator`,
+or one explicit `meta.key` (ASCII letter followed by up to 63 letters, digits or
+underscores). Declare 1–32 distinct nonblank values, each at most 256 characters
+without controls. Matching is exact and case-sensitive; no trimming, translation,
+normalization, automatic group discovery or demographic inference is performed.
+Top-level fields come from the original JSONL: an omitted `language` stays
+missing even though the ordinary record loader supplies an English default.
+
+Every record belongs to exactly one group:
+
+- **Declared:** its supplied value matches an expected category.
+- **Missing:** the field is absent or explicitly null.
+- **Invalid:** a supplied value is not a bounded nonblank string.
+- **Unlisted:** a valid string is not among the expected categories. Its actual
+  value is not copied into the report.
+
+Expected categories with no records remain present as `no_records`, with zero
+counts and null rates. A declared string literally named `missing` cannot collide
+with the missing bucket. Invalid Lure records still reject under ordinary intake
+rules; the invalid bucket does not waive those rules.
+
+Each group retains attempts, confusion counts, per-trial counts and case-pattern
+completion bounds. Errors, abstentions and pending work remain distinct, and the
+ordinary whole-study report is embedded unchanged. Counts partition records and
+observations; distinct-text counts and rates must **not** be summed. This is one
+partition, not intersecting-group analysis or a search for the worst group.
+Tiny groups, dependent observations and unrepresentative cohorts cannot establish
+population disparities, fair treatment, uncertainty or operational safety.
+
+Study `state` describes execution completeness, not metadata coverage.
+Evaluation exits **0** only when work is `completed`, every record matches a
+declared value, and every declared category has at least one record; it exits
+**1** for unfinished/error work or any of those coverage gaps, retaining the
+report. This is not a sample-adequacy or performance gate: even a fully observed
+study with all predictions wrong can exit 0. Exact verification exits **0** for
+matching evidence (including failed/incomplete studies), **1** for mismatches
+and **2** for invalid inputs. Preparation exits 0 on success; invalid arguments,
+inputs or unsafe existing outputs exit 2.
+
+Plans and reports are create-only mode-0600 files. Inputs are captured in private
+temporary directories and checked again for ordinary changes, not atomically
+captured on a hostile filesystem. Limits remain 10,000 records, 100 trials and
+50,000 observations; slice plans are at most 64 KiB and reports 16 MiB. Packaged
+JSON Schemas describe shapes; exact source reconstruction remains separate.
+
+Keep these reports **private**. Although they exclude bodies, IDs and unlisted
+attribute values, declared categories, small counts, context labels and hashes
+may identify people. There is no suppression, encryption or permission to publish
+sensitive groups. Independent review of data rights and disclosure risk remains
+necessary. The matching unreleased LureScope source branch displays this
+single-study slice report with every group visible and neutral reported/unverified
+status. Its aggregate consistency checks cannot recover membership or authenticate
+hashes; keep source-based CLI replay separate. Its 8 MiB browser intake is smaller
+than the producer's report allowance. Cross-run group comparisons remain CLI-only.
+
+Try the synthetic counterexample in a new private directory:
+
+```sh
+python scripts/run_trial_slice_demo.py --out ./trial-slice-demo
+```
+
+Its fixed scores produce 80% answered-only accuracy overall, 0% in one declared
+group, an empty expected group, a missing attribute, an error and unfinished work.
+These are deliberately constructed fixtures, not measured language performance.
+No model, provider, network call or live data is used.
+
+## Compare operational groups across runs
+
+Unreleased `compare-trial-slices` and `verify-trial-slice-comparison` reconstruct
+the two complete studies and their group declarations from **seven original
+inputs**, not previously saved reports. This extends the same-case comparison
+below with operational groups, not with statistical significance or a winner.
+
+[Barocas et al., Designing Disaggregated Evaluations of AI Systems](https://arxiv.org/abs/2103.06076)
+discuss how evaluation design choices affect interpretation and the importance
+of documenting those choices. Our implementation makes cohort and group-definition
+matching explicit; this is a descriptive engineering choice, not an implementation
+of a causal, statistical or fairness-certification procedure from that paper.
+
+Both studies must bind the **same exact dataset bytes**, task, threshold and trial
+count. Prepare each study's slice declaration before observing its outcomes, with
+the same field and the same ordered values. Different detector names/contexts are
+allowed, but these declarations do not prove matched execution conditions. Even
+an innocuous reordering of category declarations rejects: retain the reviewed
+definition rather than silently rewriting it during comparison.
+
+For example, after preparing `baseline/plan.json` and `candidate/plan.json` using
+`prepare-trials`, declare the same groups against each plan:
+
+```sh
+lurebench prepare-trial-slices --dataset private-heldout.jsonl \
+  --plan baseline/plan.json --field meta.reviewed_language \
+  --value en --value es --value fr --out baseline-slices.json
+lurebench prepare-trial-slices --dataset private-heldout.jsonl \
+  --plan candidate/plan.json --field meta.reviewed_language \
+  --value en --value es --value fr --out candidate-slices.json
+```
+
+Retain every scheduled outcome from each approved run, then compare and reproduce:
+
+```sh
+lurebench compare-trial-slices --dataset private-heldout.jsonl \
+  --baseline-plan baseline/plan.json --baseline-outcomes baseline-observed.json \
+  --baseline-slices baseline-slices.json \
+  --candidate-plan candidate/plan.json --candidate-outcomes candidate-observed.json \
+  --candidate-slices candidate-slices.json --out private-group-comparison.json
+lurebench verify-trial-slice-comparison --dataset private-heldout.jsonl \
+  --baseline-plan baseline/plan.json --baseline-outcomes baseline-observed.json \
+  --baseline-slices baseline-slices.json \
+  --candidate-plan candidate/plan.json --candidate-outcomes candidate-observed.json \
+  --candidate-slices candidate-slices.json --report private-group-comparison.json
+```
+
+Each declared, missing, invalid and unlisted group retains both sets of outcome
+counts and case-pattern completion bounds. It also reports pattern transitions,
+new/recovered case patterns, and counts of cases whose correct/wrong, abstention,
+error or no-decision frequency increased, decreased, stayed unchanged or remains
+unresolved. Class-conditional counts retain the declared task's positive class.
+Direction counts come from each case's marginal pending-completion bounds; there
+is no trial-by-trial randomization assumption or pooled-score substitution.
+
+A higher pooled accuracy or unchanged group average cannot cancel a newly
+worsened case. Conversely, a decrease in wrong answers accompanied by more errors
+is not automatically an improvement. Pattern-change categories overlap; do not
+sum them into a single number of harmed cases. Empty groups stay `no_records`,
+with null rates and zero observed changes—not evidence of absence of harm.
+
+The output excludes individual case IDs, message bodies and raw unlisted values.
+Use `compare-trials --count-changes` separately if an authorized assessor needs
+the private case-level detail. Group values, small counts, model/context labels
+and source hashes remain potentially identifying; nothing here permits public
+disclosure. There is no suppression or automatic inference of attributes.
+
+Comparison exits **0** for completed work with all records in declared groups and
+no empty declared groups; otherwise it exits **1** while retaining valid evidence.
+It is **not** an improvement or acceptance gate: a fully observed bad classifier
+can exit 0. Exact replay exits 0 for matching bytes and 1 for differing readable,
+bounded report bytes (even if their JSON is damaged). Invalid source evidence,
+unsafe/unreadable files and size-limit violations exit 2. Mismatched cohorts,
+study controls or partitions and malformed
+grids reject with 2; there is no intersection, silent omission or denominator repair. Both
+commands are offline, use private temporary snapshots, check ordinary input
+changes, refuse overwrite, and cap retained reports at 16 MiB. The existing
+50,000-observation limit applies to each study separately.
+
+Try the independent synthetic counterexample in a new private directory:
+
+```sh
+python scripts/run_trial_slice_comparison_demo.py --out ./group-change-demo
+```
+
+Its fixed scores improve pooled answered-only accuracy from 25% to 75%, while
+one group remains at 50% and contains both a newly worsened and a recovered case.
+An expected empty group, missing metadata and pending work remain visible. This
+is not a model performance result. Neither the LureScope browser nor its current
+seven-probe compatibility profile claims support for this report format.
+
 ## Try the synthetic demonstration
 
 From a reviewed source checkout and development environment:

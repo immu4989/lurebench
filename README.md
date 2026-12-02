@@ -117,6 +117,10 @@ IDs, then strictly rejoins returned scores. It runs offline; exported message te
 is **not redacted or anonymized** and needs separately approved handling.
 The separate [repeated-trial handoff](docs/LABEL_WITHHELD_HANDOFF.md#repeated-trial-handoff)
 keeps labels private while preserving every returned trial, error, abstention and pending slot.
+The unreleased [operational group reports](docs/REPEATED_TRIALS.md#examine-operational-groups-without-dropping-difficult-cases)
+retain missing metadata and empty expected groups so pooled results cannot hide coverage gaps.
+[Compare those groups across runs](docs/REPEATED_TRIALS.md#compare-operational-groups-across-runs)
+without cancelling newly worsened cases against recoveries or silently changing the cohort.
 
 [Leakage-audit guarantees and limits](docs/LEAKAGE_AUDIT.md) explain exactly what
 a clean split audit establishes, including empty-text and zero-threshold behavior.

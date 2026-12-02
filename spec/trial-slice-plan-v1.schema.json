@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/immu4989/lurebench/spec/trial-slice-plan-v1.schema.json",
+  "title": "Declared finite-grid operational partition",
+  "description": "Shape only. Exact source bindings and supported controls are checked by evaluate-trial-slices.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "dataset_sha256",
+    "trial_plan_sha256",
+    "field",
+    "values"
+  ],
+  "properties": {
+    "schema": {
+      "const": "lurebench-trial-slice-plan-v1"
+    },
+    "dataset_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "trial_plan_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "field": {
+      "type": "string",
+      "pattern": "^(language|channel|typology|source|generator|meta\\.[A-Za-z][A-Za-z0-9_]{0,63})$"
+    },
+    "values": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      }
+    }
+  }
+}

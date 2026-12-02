@@ -229,6 +229,54 @@ def _cmd_trials(args: argparse.Namespace) -> int:
         return 2
 
 
+def _cmd_trial_slices(args: argparse.Namespace) -> int:
+    from .trial_slices import prepare_trial_slices, verify_trial_slices, write_trial_slices
+
+    try:
+        if args.slice_operation == "prepare":
+            result = prepare_trial_slices(Path(args.dataset), Path(args.plan), Path(args.out),
+                                          field=args.field, values=args.values)
+        else:
+            sources = tuple(Path(getattr(args, name)) for name in
+                            ("dataset", "plan", "slices", "outcomes"))
+            result = (verify_trial_slices(*sources, Path(args.report)) if args.slice_operation == "verify"
+                      else write_trial_slices(*sources, Path(args.out)))
+        print(json.dumps(result, indent=2, allow_nan=False))
+        if args.slice_operation == "verify":
+            return 0 if result["matches_replay"] else 1
+        if args.slice_operation == "evaluate":
+            return 0 if (result["state"] == "completed"
+                         and result["coverage"]["all_records_in_declared_values"]
+                         and result["coverage"]["empty_declared_values"] == 0) else 1
+        return 0
+    except (OSError, ValueError, TypeError, RuntimeError) as exc:
+        print(f"! trial slice evidence rejected ({type(exc).__name__}); "
+              "no model calls; existing outputs are not overwritten", file=sys.stderr)
+        return 2
+
+
+def _cmd_trial_slice_comparison(args: argparse.Namespace) -> int:
+    from .trial_slice_comparison import (
+        SOURCE_NAMES,
+        verify_trial_slice_comparison,
+        write_trial_slice_comparison,
+    )
+
+    try:
+        sources = tuple(Path(getattr(args, name)) for name in SOURCE_NAMES)
+        result = (verify_trial_slice_comparison(*sources, Path(args.report)) if args.verify_slice_comparison else
+                  write_trial_slice_comparison(*sources, Path(args.out)))
+        print(json.dumps(result, indent=2, allow_nan=False))
+        if args.verify_slice_comparison:
+            return 0 if result["matches_replay"] else 1
+        return 0 if (result["state"] == "completed" and result["coverage"]["all_records_in_declared_values"]
+                     and result["coverage"]["empty_declared_values"] == 0) else 1
+    except (OSError, ValueError, TypeError, RuntimeError) as exc:
+        print(f"! trial slice comparison rejected ({type(exc).__name__}); "
+              "no model calls; existing outputs are not overwritten", file=sys.stderr)
+        return 2
+
+
 def _cmd_inspect_trials(args: argparse.Namespace) -> int:
     from .inspect_trials import convert_inspect_trials, verify_inspect_trials
 
@@ -3048,6 +3096,30 @@ def build_parser() -> argparse.ArgumentParser:
         else:
             p_trials.add_argument("--out", required=True, help="new study directory or report file")
         p_trials.set_defaults(func=_cmd_trials, trial_operation=operation)
+
+    for operation in ("prepare", "evaluate", "verify"):
+        p_slices = sub.add_parser(f"{operation}-trial-slices",
+                                  help="account for declared operational groups without omitting records")
+        p_slices.add_argument("--dataset", required=True)
+        p_slices.add_argument("--plan", required=True)
+        if operation == "prepare":
+            p_slices.add_argument("--field", required=True, help="explicit record field or meta.key")
+            p_slices.add_argument("--value", dest="values", action="append", required=True,
+                                  help="expected category; repeat for each category")
+        else:
+            p_slices.add_argument("--slices", required=True, help="retained slice declaration")
+            p_slices.add_argument("--outcomes", required=True)
+        p_slices.add_argument("--report" if operation == "verify" else "--out", required=True)
+        p_slices.set_defaults(func=_cmd_trial_slices, slice_operation=operation)
+
+    for command in ("compare-trial-slices", "verify-trial-slice-comparison"):
+        p_slice_comparison = sub.add_parser(command, help="compare source-reconstructed operational trial groups")
+        for name in ("dataset", "baseline-plan", "baseline-outcomes", "baseline-slices",
+                     "candidate-plan", "candidate-outcomes", "candidate-slices"):
+            p_slice_comparison.add_argument(f"--{name}", required=True)
+        verify_slice = command == "verify-trial-slice-comparison"
+        p_slice_comparison.add_argument("--report" if verify_slice else "--out", required=True)
+        p_slice_comparison.set_defaults(func=_cmd_trial_slice_comparison, verify_slice_comparison=verify_slice)
 
     for operation in ("prepare", "verify", "convert", "verify-predictions"):
         command = "verify-handoff-predictions" if operation == "verify-predictions" else f"{operation}-handoff"

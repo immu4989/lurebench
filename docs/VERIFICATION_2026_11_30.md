@@ -992,6 +992,168 @@ milestone. The tested consumer wheel SHA-256 is
 This records local checks only, not remote CI, a public release or deployment.
 The coordinated producer/consumer release gap remains unchanged.
 
+## Operational repeated-trial partitions — 1 December 2026
+
+Added an unreleased, explicitly declared partition of a repeated-trial study.
+It preserves every case and slot, reports empty expected categories as
+`no_records`, and keeps missing, invalid and unlisted attributes separate.
+Membership comes from original JSONL fields, not dataclass defaults. Exact
+source-bound replay is private and read-only; all existing v1 report bytes are
+preserved for the recorded reference fixture.
+
+The design follows the measurement motivation in the
+[NIST Measure guidance](https://airc.nist.gov/airmf-resources/playbook/measure/),
+not a NIST conformance claim. It does not authenticate labels or preregistration,
+infer protected characteristics, establish fairness or significance, certify
+representativeness, anonymize small groups, or establish deployment readiness.
+The consumer documents the producer CLI; its browser and compatibility profile
+have not gained slice-report support.
+
+Verification:
+
+- **57** new producer tests cover exact membership, missing raw fields versus
+  loader defaults, empty groups/null rates, non-cancelling group counts, task
+  polarity and threshold equality, strict controls and bindings, source changes,
+  byte limits, no-overwrite/symlink handling, replay, failure-preserving CLI exits,
+  packaged schema shapes, no model/network paths and the fixed synthetic demo.
+- Independently enumerated every completion of each of the **25** two-slot
+  patterns for a single group. Checked **50,000** observations across **100**
+  trials and **32** declared categories, with every slot retained.
+- The frozen v1 report reference was obtained from the preceding verified wheel:
+  `0b08f2950c27420c5af66fa2677fbb62f118243873e9a033b2104a5d595a4593`.
+  The extracted statistics helper reproduced those exact canonical bytes.
+- Full producer checkout: **4,062 passed / 54 skipped / 15 warnings**.
+  Full extracted producer source: **4,056 passed / 60 skipped / 15 warnings**.
+- Full paired consumer checkout and extracted source each passed
+  **3,021 / 5 skips / 16 warnings**. Extracted imports were confirmed to use
+  both extracted packages.
+- Both pinned offline package builds passed. The installed producer check ran
+  outside the checkout with optional/model/provider libraries blocked; it
+  exercised handoff-to-partition CLI replay, preserved coverage gaps, rejected
+  changed report bytes and checked installed schemas.
+- Installed consumer model/handoff and browser checks passed against the new
+  producer wheel, as did **24** exact browser source-distribution input checks.
+- The synthetic demo retained an 80% answered-only pooled rate alongside a 0%
+  declared group, one empty expected group, missing metadata, an error and pending
+  work. These are fixed fixtures, not model or language-performance measurements.
+- Ruff, whitespace and both offline dependency-lock checks passed. An initial
+  extracted-producer test invocation used the wrong working directory and lacked
+  local-socket permissions (55 failures); its log is retained. The corrected run
+  used the extracted project root and approved local-test permissions, without
+  weakening tests or changing dependencies.
+
+Artifacts and complete logs: `/private/tmp/lure-slices.GMELEu`.
+Tested wheel SHA-256 values:
+
+- Bench: `482c111643307968f9063d15585bc0bb8d876470695f9e4acf6b78a3ef1059a3`
+- Scope: `3384a14ab6c339b530d0a9279771892218fc0e8c1b97f50bb287c06097ce72b5`
+
+Existing warnings, optional tests and source-only capability skips remain
+limitations. No paid inference, new dependency, public release, deployment or
+push was performed for this milestone.
+
+## Same-cohort operational group comparisons — 1 December 2026
+
+Added unreleased comparison and exact replay of two operationally partitioned
+trial studies. Both runs must bind the same dataset, task, threshold, trial
+count and ordered partition declaration. Different detector names and contexts
+remain permitted declarations, not proof of matched execution. No intersection,
+group inference or automatic deployment decision is performed.
+
+The report retains each group's baseline/candidate accounting, case-pattern
+transitions, separate newly worsened/recovered cases, frequency-change directions
+and class-conditional summaries. Empty, missing, invalid and unlisted groups
+remain explicit. It excludes individual IDs/bodies and raw unlisted attribute
+values, but is still private, potentially identifying evidence without suppression.
+The design motivation is documented with
+[Barocas et al.'s evaluation-design discussion](https://arxiv.org/abs/2103.06076);
+this is not a claim to implement a statistical or fairness certification method.
+
+Verification:
+
+- **47** new tests cover non-cancelling changes despite a better pooled score and
+  unchanged group average, exhaustive group-to-study count reconciliation,
+  mismatched study controls and partitions, all seven raw source bindings,
+  malformed grids, altered summaries, read-only replay, source changes, private
+  create-only outputs, symlink rejection, byte limits, no model/network execution,
+  CLI outcomes, schema shape, task polarity and reversed comparisons.
+- Compared two **50,000-observation** grids with **100** trials and **32**
+  declared groups; preserved every pending outcome and unresolved case direction.
+- Full producer checkout: **4,109 passed / 54 skipped / 15 warnings**.
+  Full extracted producer source: **4,103 passed / 60 skipped / 15 warnings**.
+- Full paired consumer checkout and extracted source each passed
+  **3,021 / 5 skips / 16 warnings**.
+- Both hash-pinned offline package builds and installed checks passed. The
+  installed producer check exercised the actual group-comparison CLI, preserved
+  missing/empty coverage and case changes, reproduced the report and rejected
+  altered bytes with optional model/provider imports blocked.
+- The installed wheel reproduced the retained source demo exactly, preserving
+  its `incomplete` state. Fixed scores show pooled answered-only accuracy rising
+  from 25% to 75% while group A stays at 50% and retains a newly worsened case
+  alongside a recovered case. Missing metadata, an expected empty group and
+  pending slots remain visible. This is not a model-performance finding.
+- Installed consumer portable-model/handoff and browser checks passed, together
+  with **24** exact browser source-distribution input checks. The new comparison
+  format is not browser-supported and is not covered by the seven-probe profile.
+- Ruff, whitespace and both offline dependency-lock checks passed. The existing
+  public producer/consumer release gap and default-branch dependency findings
+  were not resolved or waived by this work.
+
+Artifacts and full logs: `/private/tmp/lure-group-change.JjkUSC`.
+Tested wheel SHA-256 values:
+
+- Bench: `d5f233a7e60675b3133ed1feffe3e46212f011defcb8f3b02d523afcf6fb1345`
+- Scope: `f5c6cc71cad2fc3674cf6a2e08dd95360982aa4d050960a96b79a71a3547a1f5`
+
+No new dependencies, paid inference, remote mutation, release, deployment or push
+was performed. Optional/source-only skips, warnings, local-platform coverage and
+the need for independent review remain explicit limitations.
+
+## Offline operational-group browser review — 1 December 2026
+
+Added an unreleased single-study operational-group view to LureScope. Every
+declared group and the missing/invalid/unlisted buckets remain visible, including
+empty groups and nonresponses. Displayed group totals reconcile with the overall
+study; the view does not recover membership, authenticate source hashes or
+establish fairness. Status stays neutral and reported/unverified. Cross-run group
+comparisons remain CLI-only, and the seven-probe compatibility profile is unchanged.
+
+Verification before the requested branch push:
+
+- Full producer checkout: **4,109 passed / 54 skipped / 15 warnings**.
+- Full paired consumer checkout: **3,026 passed / 5 skipped / 16 warnings**.
+- Consumer with the public producer dependency: **2,875 passed / 148 skipped /
+  16 warnings**. Optional/source-only skips and the known release gap remain.
+- **173** browser tests passed in both the checkout and extracted source archive.
+  Checks include contradictory group accounting, safe text rendering, stale-view
+  clearing, empty groups, false coverage claims and unauthenticated envelopes.
+- **Five** producer/browser agreement tests passed in both checkout and extracted
+  sources: exact demo-fixture reproduction, **1,875** finite two-case outcome
+  grids, and a **50,000-observation / 100-trial / 32-declared-group** report.
+- The maximum report exposed the previous 100,000-value parser ceiling. Its
+  111,035 values fit the new finite 125,000-value budget; exact-limit and one-over
+  tests pass. The 8 MiB byte limit, depth, strict Unicode, duplicate-key and safe
+  numeric checks remain enforced. The initial failed run is retained.
+- Both hash-pinned offline builds passed. The first consumer package check caught
+  a missing synthetic fixture in the source manifest; adding its explicit include
+  fixed the package, with **26** exact browser reproduction inputs verified.
+- Isolated installed producer evaluation, consumer portable-model/handoff and
+  browser checks passed outside the checkouts. No model-provider calls were made.
+- Ruff, whitespace checks, content-bound script URL verification and both offline
+  dependency-lock checks passed.
+
+Artifacts and logs: `/private/tmp/lure-group-view.M0VrTR`.
+Tested wheel SHA-256 values:
+
+- Bench: `d5f233a7e60675b3133ed1feffe3e46212f011defcb8f3b02d523afcf6fb1345`
+- Scope: `e434087403bddfadd57973cca6903a09e3f3ece754ccf79c5944623a53bae450`
+
+This verification uses local macOS, Node/DOM tests and packaged-source checks,
+not a new real-browser visual or assistive-technology audit. No accessibility
+certification, independent external validation, release or hosted deployment is
+claimed. Existing warnings, dependency advisories and public compatibility gaps
+remain unresolved; pushing a feature branch does not clear them.
+
 ## Remaining external work
 
 Independent external pilot validation and coordinated producer/consumer release

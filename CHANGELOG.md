@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Add source-reconstructed operational-group comparisons for the same cases,
+  task, threshold, trial count and ordered group declarations. Preserve worsened
+  and recovered case counts separately, along with pending uncertainty and
+  missing/empty groups; reject changed comparison populations instead of joining
+  subsets. Include private exact replay, a synthetic demo and installed checks.
+
+- Add declared operational partitions of repeated trials: retain expected groups
+  with no records, missing/invalid/unlisted attributes, every scheduled outcome
+  and finite pending bounds. Read original fields instead of invented defaults;
+  bind exact sources and reproduce reports privately. No fairness, statistical
+  significance, anonymization or deployment-readiness claims.
+
 - Add a separate label-withheld repeated-trial handoff bound to an existing trial
   plan: opaque IDs, private mapping, exact full-grid rejoining, explicit errors /
   abstentions / pending work, source-bound receipts and read-only replay. Reuse

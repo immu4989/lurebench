@@ -176,7 +176,24 @@ def evaluate_trials(dataset: Path, plan_path: Path, outcomes_path: Path) -> dict
     outcomes = _fields(_decode(raw), {"schema", "plan_sha256", "outcomes"})
     if outcomes["schema"] != OUTCOMES_SCHEMA or outcomes["plan_sha256"] != _sha(plan_raw):
         raise ValueError("trial outcomes do not bind this exact plan")
-    rows, trials, count = outcomes["outcomes"], plan["trials"], len(records)
+    return {
+        "schema": REPORT_SCHEMA, "task": plan["task"],
+        "detector": plan["detector"], "threshold": validate_threshold(plan["threshold"]),
+        "sources": {"dataset_sha256": dataset_digest, "plan_sha256": _sha(plan_raw),
+                    "outcomes_sha256": _sha(raw)},
+        **_statistics(records, plan, outcomes["outcomes"]),
+        "bounds_semantics": "possible_completions_of_pending_slots_not_statistical_intervals",
+        "limitations": list(LIMITATIONS),
+    }
+
+
+def _statistics(records, plan, rows):
+    """Account for a complete grid (possibly empty) under an admitted trial plan.
+
+    Internal primitive: callers must validate source bindings and plan controls.
+    Every supplied row is still checked, including subset coverage and types.
+    """
+    trials, count = plan["trials"], len(records)
     if not isinstance(rows, list) or len(rows) != count * trials:
         raise ValueError("every scheduled record/trial slot must be present")
     expected = {record.id: record for record in records}
@@ -247,10 +264,7 @@ def evaluate_trials(dataset: Path, plan_path: Path, outcomes_path: Path) -> dict
     state = ("incomplete" if total["outcomes"]["pending"] else
              "completed_with_errors" if total["outcomes"]["error"] else "completed")
     return {
-        "schema": REPORT_SCHEMA, "state": state, "task": plan["task"],
-        "detector": plan["detector"], "threshold": threshold,
-        "sources": {"dataset_sha256": dataset_digest, "plan_sha256": _sha(plan_raw),
-                    "outcomes_sha256": _sha(raw)},
+        "state": state,
         "study": {"records": count, "unique_texts": len({r.text for r in records}),
                   "trials_per_record": trials, "positive_records": positives,
                   "negative_records": count - positives},
@@ -258,8 +272,6 @@ def evaluate_trials(dataset: Path, plan_path: Path, outcomes_path: Path) -> dict
         "per_trial": [{"trial": index + 1, **_summarize(bucket, count)}
                       for index, bucket in enumerate(per_trial)],
         "case_reliability": case_metrics,
-        "bounds_semantics": "possible_completions_of_pending_slots_not_statistical_intervals",
-        "limitations": list(LIMITATIONS),
     }
 
 
