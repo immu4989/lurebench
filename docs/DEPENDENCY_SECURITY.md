@@ -1,5 +1,28 @@
 # Dependency security review
 
+## Mandatory installer-policy checks
+
+CI and the low-privilege release build now require the explicit pip-policy tests
+before packaging. The isolated tool environment pins pip 26.3, pytest 9.1.1 and
+packaging 26.3. Tool setup may download packages; the resolver tests themselves
+use only synthetic local wheels with offline dry runs. Local runs remain opt-in
+through `LURE_PIP_PYTHON`. This does not make the constraints automatic for users,
+prove actual third-party runtime compatibility, or authorize a release.
+
+## Filelock security refresh
+
+The reviewed lock and both installer policies now require Filelock 4.3.0,
+superseding the historical 4.2.7 selection and 4.2.1 floor below. Other locked
+package versions are unchanged. See the maintainer's
+[4.3.0 release notes](https://github.com/tox-dev/filelock/releases/tag/4.3.0).
+
+The retained runtime audit for macOS ARM / Python 3.13 selected 89 packages.
+Before this update it reported 30 Filelock findings plus one Accelerate finding;
+afterward it reports only the Accelerate 1.14.0 finding. This is platform-selected
+lock coverage, not a scan of every installed environment or operating system.
+No GitHub alert was dismissed. Existing environments are not upgraded by editing
+the lock or constraints. The unresolved Accelerate limitations still apply.
+
 ## Retained alert review — 1 December 2026
 
 A fresh, paginated, read-only GitHub lookup returned 19 open LureBench alerts and

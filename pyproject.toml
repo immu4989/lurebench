@@ -45,7 +45,7 @@ dependencies = []   # the core harness and heuristic baseline run dependency-fre
 # not transitive requirements embedded in published wheels.
 constraint-dependencies = [
     "httpx2>=2.12.0", "urllib3>=2.8.0", "certifi>=2026.10.19",
-    "filelock>=4.2.1", "setuptools>=84.1.0",
+    "filelock>=4.3.0", "setuptools>=84.1.0",
 ]
 
 [project.optional-dependencies]
