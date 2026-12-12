@@ -277,6 +277,64 @@ def _cmd_trial_slice_comparison(args: argparse.Namespace) -> int:
         return 2
 
 
+def _cmd_trial_review(args: argparse.Namespace) -> int:
+    from .trial_review import export_trial_review, verify_trial_review
+    from .trial_slice_comparison import SOURCE_NAMES
+
+    try:
+        if args.verify_trial_review:
+            result = verify_trial_review(Path(args.bundle))
+        else:
+            sources = tuple(Path(getattr(args, name)) for name in SOURCE_NAMES)
+            result = export_trial_review(*sources, Path(args.report), Path(args.out),
+                                          include_private_source=args.include_private_source)
+        print(json.dumps(result, indent=2, allow_nan=False))
+        return 0 if result["matches_replay"] else 1
+    except (OSError, ValueError, TypeError, RuntimeError) as exc:
+        print(f"! private trial review rejected ({type(exc).__name__}); no uploads or model calls; "
+              "existing outputs retained; a new incomplete private directory may remain", file=sys.stderr)
+        return 2
+
+
+def _cmd_label_sensitivity(args: argparse.Namespace) -> int:
+    from .label_evidence import prepare_label_evidence
+    from .label_sensitivity import SOURCE_NAMES, verify_label_sensitivity, write_label_sensitivity
+
+    try:
+        if args.label_operation == "prepare":
+            document = prepare_label_evidence(Path(args.dataset), Path(args.out),
+                                               reviewers=args.reviewers, rubric=args.rubric)
+            result = {"schema": document["schema"], "records": len(document["records"]),
+                      "status": "unreviewed"}
+        else:
+            sources = tuple(Path(getattr(args, name)) for name in SOURCE_NAMES)
+            result = (verify_label_sensitivity(*sources, Path(args.report))
+                      if args.label_operation == "verify"
+                      else write_label_sensitivity(*sources, Path(args.out)))
+        print(json.dumps(result, indent=2, allow_nan=False))
+        return 0 if args.label_operation != "verify" or result["matches_replay"] else 1
+    except (OSError, ValueError, TypeError, RuntimeError) as exc:
+        print(f"! label sensitivity rejected ({type(exc).__name__}); "
+              "no model calls or relabeling; existing outputs retained", file=sys.stderr)
+        return 2
+
+
+def _cmd_label_rates(args: argparse.Namespace) -> int:
+    from .label_rates import verify_label_rates, write_label_rates
+    from .label_sensitivity import SOURCE_NAMES
+
+    try:
+        sources = tuple(Path(getattr(args, name)) for name in SOURCE_NAMES)
+        result = (verify_label_rates(*sources, Path(args.report)) if args.verify_label_rates
+                  else write_label_rates(*sources, Path(args.out)))
+        print(json.dumps(result, indent=2, allow_nan=False))
+        return 0 if not args.verify_label_rates or result["matches_replay"] else 1
+    except (OSError, ValueError, TypeError, RuntimeError) as exc:
+        print(f"! conditional rate sensitivity rejected ({type(exc).__name__}); "
+              "no model calls or relabeling; existing outputs retained", file=sys.stderr)
+        return 2
+
+
 def _cmd_inspect_trials(args: argparse.Namespace) -> int:
     from .inspect_trials import convert_inspect_trials, verify_inspect_trials
 
@@ -3120,6 +3178,40 @@ def build_parser() -> argparse.ArgumentParser:
         verify_slice = command == "verify-trial-slice-comparison"
         p_slice_comparison.add_argument("--report" if verify_slice else "--out", required=True)
         p_slice_comparison.set_defaults(func=_cmd_trial_slice_comparison, verify_slice_comparison=verify_slice)
+
+    for operation in ("export", "verify"):
+        p_review = sub.add_parser(f"{operation}-trial-review",
+                                  help="private group-comparison replay bundle; contains raw labels and messages")
+        if operation == "export":
+            for name in ("dataset", "baseline-plan", "baseline-outcomes", "baseline-slices",
+                         "candidate-plan", "candidate-outcomes", "candidate-slices", "report", "out"):
+                p_review.add_argument(f"--{name}", required=True)
+            p_review.add_argument("--include-private-source", action="store_true", required=True,
+                                  help="acknowledge raw labels/messages; approved private reviewers only")
+        else:
+            p_review.add_argument("--bundle", required=True)
+        p_review.set_defaults(func=_cmd_trial_review, verify_trial_review=operation == "verify")
+
+    p_labels = sub.add_parser("prepare-label-evidence", help="prepare private two-reviewer evidence without copying labels")
+    for field in ("dataset", "rubric", "out"):
+        p_labels.add_argument(f"--{field}", required=True)
+    p_labels.add_argument("--reviewer", dest="reviewers", action="append", required=True)
+    p_labels.set_defaults(func=_cmd_label_sensitivity, label_operation="prepare")
+    for operation in ("compare", "verify"):
+        p_sensitivity = sub.add_parser(f"{operation}-label-sensitivity",
+                                       help="audit finite reference-label sensitivity without relabeling")
+        for name in ("dataset", "baseline-plan", "baseline-outcomes", "candidate-plan", "candidate-outcomes", "evidence"):
+            p_sensitivity.add_argument(f"--{name}", required=True)
+        p_sensitivity.add_argument("--report" if operation == "verify" else "--out", required=True)
+        p_sensitivity.set_defaults(func=_cmd_label_sensitivity, label_operation=operation)
+
+    for operation in ("compare", "verify"):
+        p_rates = sub.add_parser(f"{operation}-label-rates",
+                                 help="bound reference-class rate changes with undefined classes retained")
+        for name in ("dataset", "baseline-plan", "baseline-outcomes", "candidate-plan", "candidate-outcomes", "evidence"):
+            p_rates.add_argument(f"--{name}", required=True)
+        p_rates.add_argument("--report" if operation == "verify" else "--out", required=True)
+        p_rates.set_defaults(func=_cmd_label_rates, verify_label_rates=operation == "verify")
 
     for operation in ("prepare", "verify", "convert", "verify-predictions"):
         command = "verify-handoff-predictions" if operation == "verify-predictions" else f"{operation}-handoff"

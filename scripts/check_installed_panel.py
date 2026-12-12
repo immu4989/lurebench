@@ -812,6 +812,57 @@ def check(root: Path) -> None:
             trial_sources.extend([f"--{name}-plan", str(study / "plan.json"),
                                   f"--{name}-outcomes", str(trial_path)])
         compare_args = ["--dataset", str(dataset), *trial_sources]
+        evidence_path = work / "label-evidence.json"
+        prepared = command(["prepare-label-evidence", "--dataset", str(dataset),
+                            "--reviewer", "synthetic-reviewer-a", "--reviewer", "synthetic-reviewer-b",
+                            "--rubric", "synthetic-installed-check", "--out", str(evidence_path)], 0)
+        if prepared["status"] != "unreviewed" or prepared["records"] != 2:
+            raise ValueError("installed label preparation inferred reference judgments")
+        label_args = [*compare_args, "--evidence", str(evidence_path)]
+        label_path = work / "label-sensitivity.json"
+        sensitivity = command(["compare-label-sensitivity", *label_args, "--out", str(label_path)], 0)
+        if (sensitivity["review_coverage"]["unreviewed"] != 2
+                or sensitivity["analysis"]["original"]["correct"] != 0
+                or sensitivity["analysis"]["observed"]["correct"] != {
+                    "lower": -6, "upper": 6, "direction": "unresolved",
+                }):
+            raise ValueError("installed reference sensitivity lost disputed alternatives")
+        if not command(["verify-label-sensitivity", *label_args,
+                        "--report", str(label_path)], 0)["matches_replay"]:
+            raise ValueError("installed reference sensitivity did not reproduce")
+        rate_path = work / "label-rates.json"
+        rates = command(["compare-label-rates", *label_args, "--out", str(rate_path)], 0)
+        false_alarm = rates["analysis"]["metrics"]["false_positive_response"]
+        if (rates["reference_report"] != sensitivity
+                or false_alarm["class_presence"] != "sometimes_absent"
+                or false_alarm["observed"] != {
+                    "lower": {"numerator": -3, "denominator": 3},
+                    "upper": {"numerator": -3, "denominator": 3},
+                    "direction": "decreased",
+                }):
+            raise ValueError("installed conditional rates lost undefined classes or exact denominators")
+        if not command(["verify-label-rates", *label_args,
+                        "--report", str(rate_path)], 0)["matches_replay"]:
+            raise ValueError("installed conditional rate report did not reproduce")
+        rate_path.write_bytes(rate_path.read_bytes() + b" ")
+        if command(["verify-label-rates", *label_args,
+                    "--report", str(rate_path)], 1)["matches_replay"]:
+            raise ValueError("installed conditional rate replay ignored changed bytes")
+        rate_schema = root / "lurebench/spec/label-rates-v1.schema.json"
+        if json.loads(rate_schema.read_bytes())["properties"]["schema"] != {
+            "const": "lurebench-label-rates-v1",
+        }:
+            raise ValueError("installed conditional rate schema missing")
+        label_path.write_bytes(label_path.read_bytes() + b" ")
+        if command(["verify-label-sensitivity", *label_args,
+                    "--report", str(label_path)], 1)["matches_replay"]:
+            raise ValueError("installed reference replay ignored changed bytes")
+        for kind in ("evidence", "sensitivity"):
+            label_schema = root / f"lurebench/spec/label-{kind}-v1.schema.json"
+            if json.loads(label_schema.read_bytes())["properties"]["schema"] != {
+                "const": f"lurebench-label-{kind}-v1",
+            }:
+                raise ValueError("installed reference sensitivity schema missing")
         comparison_path = work / "trial-comparison.json"
         compared = command(["compare-trials", *compare_args, "--out", str(comparison_path)], 0)
         if (compared["case_changes"]["new_any_wrong_response"] != 1 or
@@ -912,6 +963,23 @@ def check(root: Path) -> None:
         if not command(["verify-trial-slice-comparison", *group_args,
                         "--report", str(group_comparison)], 0)["matches_replay"]:
             raise ValueError("installed group comparison did not reproduce")
+        review_bundle = work / "private-trial-review"
+        review_receipt = command(["export-trial-review", *group_args,
+                                  "--report", str(group_comparison), "--out", str(review_bundle),
+                                  "--include-private-source"], 0)
+        if not review_receipt["matches_replay"] or review_receipt["files"] != 9:
+            raise ValueError("installed private trial review did not export exactly")
+        if not command(["verify-trial-review", "--bundle", str(review_bundle)], 0)["matches_replay"]:
+            raise ValueError("installed private trial review did not reproduce")
+        manifest = review_bundle / "manifest.json"
+        manifest.write_bytes(manifest.read_bytes() + b" ")
+        if command(["verify-trial-review", "--bundle", str(review_bundle)], 1)["matches_replay"]:
+            raise ValueError("installed private trial review ignored altered manifest")
+        review_schema = root / "lurebench/spec/trial-review-bundle-v1.schema.json"
+        if json.loads(review_schema.read_bytes())["properties"]["schema"] != {
+            "const": "lurebench-trial-review-bundle-v1",
+        }:
+            raise ValueError("installed private trial review schema missing")
         group_comparison.write_bytes(group_comparison.read_bytes() + b" ")
         if command(["verify-trial-slice-comparison", *group_args,
                     "--report", str(group_comparison)], 1)["matches_replay"]:

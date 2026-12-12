@@ -46,6 +46,8 @@ One schema. Three evaluation regimes. Honest answers about what survives deploym
 | Compare predictions from your private detector, without sharing messages or calling a provider | [Bring your own predictions — offline tutorial](docs/EXTERNAL_PREDICTIONS.md) **(unreleased)** |
 | Run a baseline benchmark without API keys | [Quickstart](#quickstart) |
 | Compare a model upgrade while retaining abstentions and related-message families | [Paired comparisons and grouped uncertainty](docs/PAIRED_COMPARISON.md) **(unreleased)** |
+| Check whether disputed human labels could reverse an apparent model improvement | [Reference-label sensitivity — offline demo and exact replay](docs/LABEL_SENSITIVITY.md) **(unreleased)** |
+| Compare false alarms and missed fraud when disputed labels change the class denominator | [Exact conditional rate bounds, missing classes and no-decisions](docs/LABEL_RATES.md) **(unreleased)** |
 | Test agent authorization boundaries | [Permit scenarios and limitations](docs/LUREPERMIT_LURERANGE.md) |
 | Contribute a useful case or integration | [Research priorities and community roadmap](docs/COMMUNITY_RESEARCH_ROADMAP.md) |
 | Keep synthetic development failures reproducible without mixing them into held-out splits | [Offline regression cases and contribution workflow](docs/COMMUNITY_RESEARCH_ROADMAP.md#development-regression-cases-unreleased) **(unreleased)** |
@@ -121,6 +123,12 @@ The unreleased [operational group reports](docs/REPEATED_TRIALS.md#examine-opera
 retain missing metadata and empty expected groups so pooled results cannot hide coverage gaps.
 [Compare those groups across runs](docs/REPEATED_TRIALS.md#compare-operational-groups-across-runs)
 without cancelling newly worsened cases against recoveries or silently changing the cohort.
+
+**Handing results to an approved reviewer?** The source-only
+[private review bundle](docs/TRIAL_REVIEW_BUNDLE.md) retains every original input
+and the exact group comparison for one-command offline replay after relocation.
+It includes raw messages and labels; explicit acknowledgement and private handling
+are required. This is not the label-withheld supplier handoff.
 
 [Leakage-audit guarantees and limits](docs/LEAKAGE_AUDIT.md) explain exactly what
 a clean split audit establishes, including empty-text and zero-threshold behavior.

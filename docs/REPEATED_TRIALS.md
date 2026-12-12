@@ -212,10 +212,16 @@ displays this report with separate new/removed-wrong cases, within-case frequenc
 directions and class counts. It checks necessary aggregate consistency, not source
 hashes or membership; run the verifier above against all retained inputs. The
 browser's 8 MiB intake limit is smaller than the producer's report allowance, and
-the seven-probe compatibility profile does not cover this format. See the
+the v3 nine-probe compatibility profile includes a finite producer comparison
+check, separate from browser validation and public-release support. See the
 [reviewer guide](https://github.com/immu4989/lurescope/blob/feat/lurepermit-lurerange/docs/EVIDENCE_EXPLORER.md#cross-run-operational-group-comparison-claims).
 
 ## Try the synthetic demonstration
+
+For an approved independent reviewer, retain the seven inputs and exact comparison
+in a [private replay bundle](TRIAL_REVIEW_BUNDLE.md). One offline command can verify
+the relocated bundle. It includes the entire labeled source, requires explicit
+acknowledgement, and is not anonymized or suitable for a label-withheld evaluator.
 
 From a reviewed source checkout and development environment:
 

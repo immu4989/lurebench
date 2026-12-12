@@ -1,0 +1,424 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/immu4989/lurebench/spec/label-rates-v1.schema.json",
+  "title": "Private conditional reference-rate sensitivity report, version 1",
+  "description": "Structural validation only, not source replay, authenticated review evidence, confidence intervals or population inference. Rate differences are candidate minus baseline, conditional on a nonempty shared reference class. Reference and completion extrema are separate marginal bounds, not joint claims.",
+  "$comment": "Applications must separately enforce strict UTF-8 JSON, no duplicate keys or nonfinite numbers, actual integer tokens (JSON Schema also accepts integral-valued numbers), distinct case IDs, equal trial totals, class-count sums, cross-report cohort consistency, abs(numerator)<=denominator, denominators divisible by trials_per_record, exact extremal ratios and tie-breaking, direction consistency, coverage reconciliation, source bindings and canonical replay. Do not reduce fractions: retain the selected scheduled-slot denominator even for a zero numerator. Byte limits are enforced before parsing, not by this schema: producer report 16 MiB; independent consumer report 8 MiB. Declared limits are 10000 cases, 100 trials per case and 50000 slots per system; their cross-field relationships require application checks. The embedded referenceReport is an exact copy of the existing label-sensitivity-v1 schema, including its resource $id, so its fragment references resolve inside that resource without network retrieval.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "reference_report", "analysis", "limitations"],
+  "properties": {
+    "schema": {"const": "lurebench-label-rates-v1"},
+    "reference_report": {"$ref": "#/$defs/referenceReport"},
+    "analysis": {"$ref": "#/$defs/analysis"},
+    "limitations": {
+      "type": "array",
+      "const": [
+        "finite_reference_rate_sensitivity_not_confidence_or_population_inference",
+        "same_reference_class_and_denominator_for_both_systems",
+        "all_scheduled_slots_not_answered_only_confusion_matrix_rates",
+        "undefined_reference_classes_are_not_zero_rates",
+        "metric_reference_and_completion_extrema_are_marginal_not_joint",
+        "reviewer_agreement_and_supplied_outcomes_are_not_authenticated_truth",
+        "no_relabeling_threshold_selection_new_inference_or_deployment_decision",
+        "raw_reference_report_remains_private_not_anonymized"
+      ]
+    }
+  },
+  "$defs": {
+    "recordCount": {"type": "integer", "minimum": 1, "maximum": 10000},
+    "classCount": {"type": "integer", "minimum": 0, "maximum": 10000},
+    "rate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["numerator", "denominator"],
+      "properties": {
+        "numerator": {"type": "integer", "minimum": -50000, "maximum": 50000},
+        "denominator": {"type": "integer", "minimum": 1, "maximum": 50000}
+      }
+    },
+    "definedBound": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lower", "upper", "direction"],
+      "properties": {
+        "lower": {"$ref": "#/$defs/rate"},
+        "upper": {"$ref": "#/$defs/rate"},
+        "direction": {
+          "type": "string",
+          "enum": ["increased", "decreased", "unchanged", "unresolved"]
+        }
+      }
+    },
+    "undefinedBound": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lower", "upper", "direction"],
+      "properties": {
+        "lower": {"type": "null"},
+        "upper": {"type": "null"},
+        "direction": {"const": "undefined"}
+      }
+    },
+    "classRecords": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["required", "optional", "excluded"],
+      "properties": {
+        "required": {"$ref": "#/$defs/classCount"},
+        "optional": {"$ref": "#/$defs/classCount"},
+        "excluded": {"$ref": "#/$defs/classCount"}
+      }
+    },
+    "metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reference_label", "outcome", "class_records", "class_presence",
+        "original", "observed", "completion"
+      ],
+      "properties": {
+        "reference_label": {"type": "integer", "enum": [0, 1]},
+        "outcome": {"type": "string", "enum": ["positive", "negative", "no_decision"]},
+        "class_records": {"$ref": "#/$defs/classRecords"},
+        "class_presence": {
+          "type": "string",
+          "enum": ["always_present", "sometimes_absent", "always_absent"]
+        },
+        "original": {"anyOf": [{"$ref": "#/$defs/rate"}, {"type": "null"}]},
+        "observed": {
+          "anyOf": [{"$ref": "#/$defs/definedBound"}, {"$ref": "#/$defs/undefinedBound"}]
+        },
+        "completion": {
+          "anyOf": [{"$ref": "#/$defs/definedBound"}, {"$ref": "#/$defs/undefinedBound"}]
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "class_presence": {"const": "always_present"},
+            "class_records": {"properties": {"required": {"minimum": 1}}},
+            "observed": {"$ref": "#/$defs/definedBound"},
+            "completion": {"$ref": "#/$defs/definedBound"}
+          }
+        },
+        {
+          "properties": {
+            "class_presence": {"const": "sometimes_absent"},
+            "class_records": {
+              "properties": {"required": {"const": 0}, "optional": {"minimum": 1}}
+            },
+            "observed": {"$ref": "#/$defs/definedBound"},
+            "completion": {"$ref": "#/$defs/definedBound"}
+          }
+        },
+        {
+          "properties": {
+            "class_presence": {"const": "always_absent"},
+            "class_records": {
+              "properties": {"required": {"const": 0}, "optional": {"const": 0}}
+            },
+            "observed": {"$ref": "#/$defs/undefinedBound"},
+            "completion": {"$ref": "#/$defs/undefinedBound"}
+          }
+        }
+      ]
+    },
+    "analysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema", "records", "trials_per_record", "total_observations_per_system",
+        "denominator_policy", "metrics"
+      ],
+      "properties": {
+        "schema": {"const": "lurebench-label-rates-analysis-v1"},
+        "records": {"$ref": "#/$defs/recordCount"},
+        "trials_per_record": {"type": "integer", "minimum": 1, "maximum": 100},
+        "total_observations_per_system": {
+          "type": "integer", "minimum": 1, "maximum": 50000
+        },
+        "denominator_policy": {"const": "all_scheduled_slots_in_nonempty_reference_class"},
+        "metrics": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "false_positive_response", "false_negative_response",
+            "benign_no_decision", "fraud_no_decision"
+          ],
+          "properties": {
+            "false_positive_response": {
+              "$ref": "#/$defs/metric",
+              "properties": {"reference_label": {"const": 0}, "outcome": {"const": "positive"}}
+            },
+            "false_negative_response": {
+              "$ref": "#/$defs/metric",
+              "properties": {"reference_label": {"const": 1}, "outcome": {"const": "negative"}}
+            },
+            "benign_no_decision": {
+              "$ref": "#/$defs/metric",
+              "properties": {"reference_label": {"const": 0}, "outcome": {"const": "no_decision"}}
+            },
+            "fraud_no_decision": {
+              "$ref": "#/$defs/metric",
+              "properties": {"reference_label": {"const": 1}, "outcome": {"const": "no_decision"}}
+            }
+          }
+        }
+      }
+    },
+    "referenceReport": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://github.com/immu4989/lurebench/spec/label-sensitivity-v1.schema.json",
+      "title": "Private finite reference-label sensitivity report, version 1",
+      "description": "Structural validation only, not source replay, authenticated review evidence, confidence intervals or population inference. Correct and wrong intervals are separate marginal count differences, candidate minus baseline.",
+      "$comment": "Applications must separately enforce strict UTF-8 JSON, no duplicate keys or nonfinite numbers, actual integer tokens (JSON Schema also accepts integral-valued numbers), distinct case IDs, equal trial totals, arithmetic and direction consistency, coverage reconciliation, source bindings and canonical replay. Byte limits are enforced before parsing, not by this schema: dataset 64 MiB; evidence, outcomes and producer report 16 MiB each; trial plans 64 KiB. The independent consumer has an 8 MiB report cap. Declared limits here are 10000 cases, 100 trials per case and 50000 slots per system; their cross-field relationships require application checks.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema", "task", "reference_policy", "sources", "review_coverage", "analysis", "limitations"
+      ],
+      "properties": {
+        "schema": {"const": "lurebench-label-sensitivity-v1"},
+        "task": {"const": "fraud"},
+        "reference_policy": {"const": "two-reviewer-agreement-v1"},
+        "sources": {"$ref": "#/$defs/sources"},
+        "review_coverage": {"$ref": "#/$defs/reviewCoverage"},
+        "analysis": {"$ref": "#/$defs/analysis"},
+        "limitations": {
+          "type": "array",
+          "const": [
+            "finite_reference_sensitivity_not_confidence_intervals_or_population_inference",
+            "reviewer_agreement_is_a_working_assumption_not_authenticated_truth",
+            "one_reference_per_case_shared_across_systems_and_trials",
+            "pending_completion_bounds_are_marginal_not_joint_or_paired_randomness",
+            "raw_identifiers_counts_and_hashes_are_private_not_anonymized",
+            "source_replay_is_not_execution_authentication_or_deployment_approval",
+            "no_relabeling_calibration_threshold_selection_or_new_model_calls",
+            "trusted_quiescent_inputs_not_atomic_capture_or_hostile_filesystem_safety"
+          ]
+        }
+      },
+      "$defs": {
+        "sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "caseId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "\\S",
+          "not": {"pattern": "[\\u0000-\\u001f\\u007f-\\u009f\\ud800-\\udfff]"}
+        },
+        "recordCount": {"type": "integer", "minimum": 1, "maximum": 10000},
+        "coverageCount": {"type": "integer", "minimum": 0, "maximum": 10000},
+        "caseCount": {"type": "integer", "minimum": 0, "maximum": 100},
+        "totalCount": {"type": "integer", "minimum": 0, "maximum": 50000},
+        "caseDifference": {"type": "integer", "minimum": -100, "maximum": 100},
+        "totalDifference": {"type": "integer", "minimum": -50000, "maximum": 50000},
+        "sources": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "dataset_sha256", "baseline_plan_sha256", "baseline_outcomes_sha256",
+            "candidate_plan_sha256", "candidate_outcomes_sha256", "evidence_sha256"
+          ],
+          "properties": {
+            "dataset_sha256": {"$ref": "#/$defs/sha256"},
+            "baseline_plan_sha256": {"$ref": "#/$defs/sha256"},
+            "baseline_outcomes_sha256": {"$ref": "#/$defs/sha256"},
+            "candidate_plan_sha256": {"$ref": "#/$defs/sha256"},
+            "candidate_outcomes_sha256": {"$ref": "#/$defs/sha256"},
+            "evidence_sha256": {"$ref": "#/$defs/sha256"}
+          }
+        },
+        "reviewCoverage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "records", "agreed_benign", "agreed_fraud", "disagreed", "uncertain", "unreviewed", "pairs"
+          ],
+          "properties": {
+            "records": {"$ref": "#/$defs/recordCount"},
+            "agreed_benign": {"$ref": "#/$defs/coverageCount"},
+            "agreed_fraud": {"$ref": "#/$defs/coverageCount"},
+            "disagreed": {"$ref": "#/$defs/coverageCount"},
+            "uncertain": {"$ref": "#/$defs/coverageCount"},
+            "unreviewed": {"$ref": "#/$defs/coverageCount"},
+            "pairs": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "benign/benign", "benign/fraud", "benign/uncertain", "benign/unreviewed",
+                "fraud/benign", "fraud/fraud", "fraud/uncertain", "fraud/unreviewed",
+                "uncertain/benign", "uncertain/fraud", "uncertain/uncertain", "uncertain/unreviewed",
+                "unreviewed/benign", "unreviewed/fraud", "unreviewed/uncertain", "unreviewed/unreviewed"
+              ],
+              "properties": {
+                "benign/benign": {"$ref": "#/$defs/coverageCount"},
+                "benign/fraud": {"$ref": "#/$defs/coverageCount"},
+                "benign/uncertain": {"$ref": "#/$defs/coverageCount"},
+                "benign/unreviewed": {"$ref": "#/$defs/coverageCount"},
+                "fraud/benign": {"$ref": "#/$defs/coverageCount"},
+                "fraud/fraud": {"$ref": "#/$defs/coverageCount"},
+                "fraud/uncertain": {"$ref": "#/$defs/coverageCount"},
+                "fraud/unreviewed": {"$ref": "#/$defs/coverageCount"},
+                "uncertain/benign": {"$ref": "#/$defs/coverageCount"},
+                "uncertain/fraud": {"$ref": "#/$defs/coverageCount"},
+                "uncertain/uncertain": {"$ref": "#/$defs/coverageCount"},
+                "uncertain/unreviewed": {"$ref": "#/$defs/coverageCount"},
+                "unreviewed/benign": {"$ref": "#/$defs/coverageCount"},
+                "unreviewed/fraud": {"$ref": "#/$defs/coverageCount"},
+                "unreviewed/uncertain": {"$ref": "#/$defs/coverageCount"},
+                "unreviewed/unreviewed": {"$ref": "#/$defs/coverageCount"}
+              }
+            }
+          }
+        },
+        "caseOutcomes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["positive", "negative", "abstained", "error", "pending"],
+          "properties": {
+            "positive": {"$ref": "#/$defs/caseCount"},
+            "negative": {"$ref": "#/$defs/caseCount"},
+            "abstained": {"$ref": "#/$defs/caseCount"},
+            "error": {"$ref": "#/$defs/caseCount"},
+            "pending": {"$ref": "#/$defs/caseCount"}
+          }
+        },
+        "totalOutcomes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["positive", "negative", "abstained", "error", "pending"],
+          "properties": {
+            "positive": {"$ref": "#/$defs/totalCount"},
+            "negative": {"$ref": "#/$defs/totalCount"},
+            "abstained": {"$ref": "#/$defs/totalCount"},
+            "error": {"$ref": "#/$defs/totalCount"},
+            "pending": {"$ref": "#/$defs/totalCount"}
+          }
+        },
+        "caseOriginal": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["correct", "wrong"],
+          "properties": {
+            "correct": {"$ref": "#/$defs/caseDifference"},
+            "wrong": {"$ref": "#/$defs/caseDifference"}
+          }
+        },
+        "totalOriginal": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["correct", "wrong"],
+          "properties": {
+            "correct": {"$ref": "#/$defs/totalDifference"},
+            "wrong": {"$ref": "#/$defs/totalDifference"}
+          }
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["increased", "decreased", "unchanged", "unresolved"]
+        },
+        "caseBound": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["lower", "upper", "direction"],
+          "properties": {
+            "lower": {"$ref": "#/$defs/caseDifference"},
+            "upper": {"$ref": "#/$defs/caseDifference"},
+            "direction": {"$ref": "#/$defs/direction"}
+          }
+        },
+        "totalBound": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["lower", "upper", "direction"],
+          "properties": {
+            "lower": {"$ref": "#/$defs/totalDifference"},
+            "upper": {"$ref": "#/$defs/totalDifference"},
+            "direction": {"$ref": "#/$defs/direction"}
+          }
+        },
+        "caseIntervals": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["correct", "wrong"],
+          "properties": {
+            "correct": {"$ref": "#/$defs/caseBound"},
+            "wrong": {"$ref": "#/$defs/caseBound"}
+          }
+        },
+        "totalIntervals": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["correct", "wrong"],
+          "properties": {
+            "correct": {"$ref": "#/$defs/totalBound"},
+            "wrong": {"$ref": "#/$defs/totalBound"}
+          }
+        },
+        "case": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id", "original_label", "allowed_labels", "baseline", "candidate",
+            "original", "observed", "completion"
+          ],
+          "properties": {
+            "id": {"$ref": "#/$defs/caseId"},
+            "original_label": {"type": "integer", "enum": [0, 1]},
+            "allowed_labels": {
+              "type": "array",
+              "items": {"type": "integer", "enum": [0, 1]},
+              "enum": [[0], [1], [0, 1]]
+            },
+            "baseline": {"$ref": "#/$defs/caseOutcomes"},
+            "candidate": {"$ref": "#/$defs/caseOutcomes"},
+            "original": {"$ref": "#/$defs/caseOriginal"},
+            "observed": {"$ref": "#/$defs/caseIntervals"},
+            "completion": {"$ref": "#/$defs/caseIntervals"}
+          }
+        },
+        "analysis": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema", "records", "trials_per_record", "total_observations_per_system",
+            "outcomes", "original", "observed", "completion", "cases"
+          ],
+          "properties": {
+            "schema": {"const": "lurebench-label-sensitivity-analysis-v1"},
+            "records": {"$ref": "#/$defs/recordCount"},
+            "trials_per_record": {"type": "integer", "minimum": 1, "maximum": 100},
+            "total_observations_per_system": {
+              "type": "integer", "minimum": 1, "maximum": 50000
+            },
+            "outcomes": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["baseline", "candidate"],
+              "properties": {
+                "baseline": {"$ref": "#/$defs/totalOutcomes"},
+                "candidate": {"$ref": "#/$defs/totalOutcomes"}
+              }
+            },
+            "original": {"$ref": "#/$defs/totalOriginal"},
+            "observed": {"$ref": "#/$defs/totalIntervals"},
+            "completion": {"$ref": "#/$defs/totalIntervals"},
+            "cases": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 10000,
+              "items": {"$ref": "#/$defs/case"}
+            }
+          }
+        }
+      }
+    }
+  }
+}

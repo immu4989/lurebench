@@ -1241,6 +1241,145 @@ pip-oracle tests skip unless `LURE_PIP_PYTHON` is set; it was explicitly set in
 the runs above. Existing warnings, optional skips and release gaps remain.
 No public package release, deployment or default-branch merge was performed.
 
+## Private operational-group reviewer bundles
+
+The unreleased exporter now retains the seven exact comparison inputs and supplied
+report under fixed names, with a deterministic manifest and explicit acknowledgement
+that raw labeled source is included. The verifier reconstructs from the relocated
+bundle alone. It never follows manifest-supplied paths or executes bundled code.
+Read-only replay is consistency evidence, not authentication, model execution,
+anonymization or a performance/deployment pass.
+
+- Initial full checkout verification: **4,151 passed / 54 skipped / 15 warnings**.
+- Initial full source-archive verification outside the checkout:
+  **4,145 passed / 60 skipped / 15 warnings**. The six extra skips are corpus-file
+  checks whose gitignored data exists locally but is absent from the distribution;
+  no private/full corpus was added to the package to change those skips.
+- All **34** focused bundle checks passed from the source archive. A separate
+  archive run of the six explicit pip-policy tests also passed.
+- Paired LureScope checkout: **3,063 passed / 10 skipped / 16 warnings**;
+  all **179** browser tests passed. Optional visualization coverage was not enabled.
+- Both hash-pinned builds and their artifact gates passed. Installed LureBench
+  checks ran outside the checkout with optional imports blocked; installed Scope
+  checks passed against the same producer wheel with model frameworks blocked.
+  The current Scope wheel payload exactly matched the earlier installed-tested
+  wheel; only accompanying documentation changed in this producer milestone.
+- The packaged synthetic tutorial produced a nine-file bundle with
+  `matches_replay: true` and `study_state: incomplete`, preserving the distinction
+  between reproducibility and successful execution. No provider calls were made.
+- Lint, whitespace, both offline lock checks and static-asset stamps passed.
+  Evidence and artifacts remain under `/private/tmp/lure-private-review.mSp7N8`.
+
+The bundle includes raw bodies, labels, identifiers and metadata. It requires
+approved private recipients/transport and is not the label-withheld supplier
+handoff. A consistently rewritten set of sources and reports can pass replay;
+independent provenance, custody, methodology and disclosure review remain necessary.
+These checks do not resolve the Accelerate advisory or the public producer/consumer
+release gap. No push, release, deployment or claim of independent field adoption
+was performed by this milestone.
+
+Parallel code review found and corrected the empty-result boundary: an empty report
+or manifest now returns mismatch exit 1, matching the documented contract, while
+empty source inputs, unsafe permissions and size violations still reject with 2.
+Eighteen additional regression cases cover that distinction, read-only behavior,
+invalid UTF-8 and refusal to export an empty report. The initial counts above
+precede this small correction; follow-up evidence is retained in the same private
+verification directory. Initial installed checks also passed on Python 3.11 and
+3.12, in addition to the original Python 3.13 run.
+
+Follow-up after integration: **4,169 passed / 54 skipped / 15 warnings** in the
+full source suite, **52 focused tests passed** from the rebuilt source archive,
+and the final installed producer checks passed on Python **3.11.15, 3.12.13 and
+3.13.15**. The consumer's **77** focused compatibility tests passed against the
+corrected producer. Final artifacts are retained in `bench-final-dist` under the
+private verification directory; no release or push was performed.
+
+## Reference-label sensitivity — 11 December 2026
+
+Ten coordinated workstreams implemented private two-reviewer evidence, a pure
+finite-bound calculator, source-bound comparison/replay, independent numerical
+oracles, a synthetic reversal demo, structural schemas, distribution checks,
+documentation and an independent LureScope consumer. One reference is shared
+across both systems and every trial of each case. All ambiguous/unreviewed cases
+and nonresponses remain present; neither stored labels nor scores are changed.
+
+- Final stable full producer suite: **5,309 passed / 54 skipped / 15 warnings**,
+  including explicit pinned pip-policy checks. The new feature accounts for
+  **1,140** tests, including **566** structural/distribution cases. An earlier
+  in-flight run caught an overly specific build-metadata quote check; both valid
+  quote styles are now accepted without weakening the development-only dependency
+  requirement. The final whole-suite result above is after all agent edits.
+- Independent enumeration covers **9,525** small grids/cohorts. This is finite
+  arithmetic verification, not empirical model validation or statistical power.
+- Integration aligned evidence schema and loader rejection of C1 controls;
+  regressions cover all 32 controls in IDs, reviewer slots and rubric identifiers.
+- Paired consumer full suite: **4,513 passed / 10 skipped / 16 warnings**.
+  Its **1,450** new independent validation/routing tests also passed from its
+  built source archive. Optional visualization checks were not enabled.
+- Both packages passed hash-pinned builds and artifact gates. Installed producer
+  checks passed on Python **3.11.15** with site packages and optional imports
+  disabled. Installed paired consumer checks passed on Python **3.12.13** with
+  model frameworks blocked. Its new CLI also inspected the generated demo on
+  Python 3.11 without site packages or importing the producer.
+- The five-case synthetic demo retains source replay and shows an apparent
+  80% to 100% accuracy increase whose correct-count difference can reverse from
+  +2 to -2 under an allowed disputed reference. These are fixed fixture scores,
+  not measured model performance. No provider was called.
+- Both offline dependency-lock checks, Ruff and whitespace checks passed.
+  Private logs, artifacts and synthetic inputs are retained under
+  `/private/tmp/lure-label-verification.z3hZxB` (temporary, not a public archive).
+
+Report inspection is not source authentication. These are sensitivity envelopes,
+not confidence intervals, an adjudication process or a deployment decision.
+The existing nine-probe compatibility gate and nine-file operational review
+bundle remain separate; public PyPI 0.11.0 is unchanged. The unresolved dependency
+finding and independent external-validation/release requirements remain. No push,
+release, actual-message processing or paid inference occurred in this milestone.
+
+## Conditional reference-rate sensitivity — 12 December 2026
+
+The separate rate extension optimizes each signed count difference and its
+shared reference-class denominator together. It retains class absence as
+undefined, no-decisions (including pending work), exact unreduced fractions and
+the complete v1 source-bound count report. A sorted-prefix proof covers each
+fixed cardinality, and integer comparisons select global extrema with canonical
+smallest-denominator ties. This is finite sensitivity, not sampling inference.
+
+- Full stable producer suite: **6,376 passed / 54 skipped / 15 warnings**.
+  The explicit pinned pip-policy checks were enabled. No new runtime dependency
+  or dependency-version change was introduced.
+- The **1,067** new producer tests also passed from the extracted source archive,
+  including **359** oracle/admission tests, **164** source/replay/CLI tests,
+  **32** demo tests and **512** structural/distribution checks.
+- The oracle enumerates **26,400** small-cohort inputs using literal shared
+  references and completed outcome worlds, not the producer's prefix formula.
+  Separate limit checks exercise 10,000 cases and 50,000 scheduled slots.
+- Full paired consumer suite: **5,851 passed / 10 skipped / 16 warnings**;
+  its **1,338** new independent consumer tests also passed from its source
+  archive. Optional visualization tests were not enabled in this environment.
+- Both hash-pinned builds and source/wheel artifact gates passed. Outside the
+  checkout, installed producer checks passed on Python **3.11.15** with site
+  packages and optional imports disabled; paired installed consumer checks passed
+  on Python **3.12.13** with model frameworks blocked. The consumer rate CLI also
+  ran on Python 3.11 without site packages or importing LureBench.
+- The private four-case demo reproduced exactly and was independently inspected.
+  Its false-positive response difference ranges from -3/4 to 1/4; combining
+  independent count and denominator extrema would falsely suggest -3/2.
+  Separate constructed examples retain sometimes/always-absent classes. No
+  supplied outcome or label was changed, and no model/provider was called.
+- Both offline dependency-lock checks, Ruff and whitespace checks passed.
+  Artifacts, logs and synthetic inputs remain private under
+  `/private/tmp/lure-rate-verification.Xn7fP7` (temporary storage).
+
+Scheduled-slot rates are not answered-only confusion-matrix rates when there
+are nonresponses. Metric/class/completion endpoints are marginal, not joint
+claims. Neither source replay nor inspection establishes reviewer truth, actual
+execution, staffing costs, external effectiveness or deployment approval.
+The old count formats, nine-file review bundle, nine-probe compatibility gate
+and public 0.11.0 packages are unchanged. Earlier dependency findings and the
+coordinated-release/external-pilot requirements remain separate. Nothing was
+pushed, released or deployed.
+
 ## Remaining external work
 
 Independent external pilot validation and coordinated producer/consumer release

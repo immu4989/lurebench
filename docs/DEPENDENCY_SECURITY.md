@@ -1,5 +1,38 @@
 # Dependency security review
 
+## Accelerate upstream position — 12 December 2026
+
+The [maintainer's 13 November response](https://github.com/huggingface/accelerate/issues/4525)
+states that this documented checkpoint load-time risk will not be fixed and that
+the project intends to request CVE withdrawal. A withdrawal request is not a
+completed withdrawal or a code fix. At this review, the
+[GitHub advisory](https://github.com/advisories/GHSA-4j2p-28q2-5m79) still lists
+`<=1.14.0` as affected, with no patched version.
+
+Static review of the
+[1.16.0 tagged loader](https://github.com/huggingface/accelerate/blob/v1.16.0/src/accelerate/utils/modeling.py#L1748-L1756)
+still finds index values joined directly to the checkpoint folder without a
+containment check at that point. This is evidence against treating a version
+bump as the shard-path remediation, not an exploit demonstration or a complete
+reachability assessment of LureBench's Transformers adapter. The dependency lock
+remains unchanged; no model was downloaded or executed.
+
+The offline alert comparator deliberately distinguishes **range membership**
+from **remediation**. Its `outside_reported_range` row and
+`no_reported_range_matches` summary (CLI exit 0) establish only that the supplied
+range did not match the supplied lock. They do not establish a patched release,
+safe checkpoint loading, a complete/current audit, or closed GitHub alerts.
+Regression fixtures cover 1.14.0, 1.15.0 and 1.16.0 against the same supplied
+range, including a lock with both affected and outside-range versions; these are
+synthetic comparisons, not installed-framework tests.
+
+Keep the existing refusal of implicit upstream model loading. An intentional
+opt-in still requires separately reviewed artifacts and isolation; immutable
+revisions, Safetensors and [checkpoint preflight](CHECKPOINT_PREFLIGHT.md) do not
+patch upstream or make arbitrary checkpoints trusted. No advisory exception,
+dismissal, suppression, dependency upgrade or remote change was made. The dated
+GitHub alert counts below are historical, not refreshed by this source review.
+
 ## Mandatory installer-policy checks
 
 CI and the low-privilege release build now require the explicit pip-policy tests

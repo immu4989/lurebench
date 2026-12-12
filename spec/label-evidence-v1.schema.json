@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/immu4989/lurebench/spec/label-evidence-v1.schema.json",
+  "title": "LureBench finite reference-label review evidence",
+  "description": "Private, self-reported two-reviewer judgments for a fraud dataset. Agreement is a working assumption, not authenticated truth. Preparation starts wholly unreviewed.",
+  "$comment": "Admission additionally requires strict bounded UTF-8 JSON (16 MiB, no duplicate keys or nonfinite numbers), a valid dataset of at most 64 MiB, its exact byte digest, and unique complete ID/text-digest coverage. Those cross-source bindings and ID uniqueness are checked by the loader, not by this structural schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "task",
+    "policy",
+    "dataset_sha256",
+    "reviewers",
+    "rubric",
+    "records"
+  ],
+  "properties": {
+    "schema": {"const": "lurebench-label-evidence-v1"},
+    "task": {"const": "fraud"},
+    "policy": {"const": "two-reviewer-agreement-v1"},
+    "dataset_sha256": {"$ref": "#/$defs/sha256"},
+    "reviewers": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/boundedName"}
+    },
+    "rubric": {"$ref": "#/$defs/boundedName"},
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10000,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "text_sha256", "judgments"],
+        "properties": {
+          "id": {"$ref": "#/$defs/boundedName"},
+          "text_sha256": {"$ref": "#/$defs/sha256"},
+          "judgments": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "string",
+              "enum": ["benign", "fraud", "uncertain", "unreviewed"]
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "boundedName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "\\S",
+      "not": {"pattern": "[\\u0000-\\u001f\\u007f-\\u009f\\ud800-\\udfff]"}
+    },
+    "sha256": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64,
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

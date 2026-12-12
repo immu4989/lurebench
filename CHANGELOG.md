@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- Record the upstream Accelerate no-fix position and tagged-code review; add
+  retained-alert regression cases distinguishing advisory-range membership from
+  a verified fix. Dependencies and model-loading boundaries remain unchanged.
+
+- Add exact conditional reference-rate sensitivity for false-positive responses,
+  false-negative responses and each class's no-decisions. Optimize numerator and
+  shared class denominator together using exact rational comparisons; retain
+  undefined classes, pending completion and the complete source-bound count
+  report. Existing count formats remain unchanged. No population-rate, cost,
+  confidence, winner or deployment claim is inferred.
+
+- Add source-bound, two-reviewer reference-label sensitivity for existing fraud
+  trial comparisons. Keep every disputed, uncertain and unreviewed case; calculate
+  shared-reference and pending-completion bounds without changing dataset labels.
+  Include strict evidence intake, exact private replay, independent enumeration
+  tests, packaged schemas and an offline synthetic reversal demo. These are
+  finite sensitivity bounds, not confidence intervals or deployment approval.
+
+- Add private, relocatable group-comparison review bundles with exact original
+  inputs, fixed filenames, explicit raw-data acknowledgement and one-command
+  read-only replay. Reject mismatched reports, unsafe layouts and overwrites;
+  retain incomplete studies without treating reproduction as a performance pass.
+
 - Require the explicit pip security-policy resolver tests in CI and before
   release packaging, using pinned pip, pytest and packaging tools. Checks use
   synthetic offline wheels and do not establish third-party runtime compatibility.

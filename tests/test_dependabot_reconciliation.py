@@ -75,6 +75,45 @@ def test_nonfinal_locked_versions_are_not_a_false_clear(version_text):
     assert result["alerts"][0]["reason"] == "nonfinal_or_local_version_requires_review"
 
 
+@pytest.mark.parametrize("versions,affected", [
+    (("1.14.0",), ["1.14.0"]),
+    (("1.15.0",), []),
+    (("1.16.0",), []),
+    (("1.14.0", "1.16.0"), ["1.14.0"]),
+])
+def test_accelerate_range_cutoff_never_becomes_a_reported_fix(
+    tmp_path, capsys, versions, affected,
+):
+    """Retained advisory-shaped fixture, not a live audit or upstream exploit."""
+    value = alert(name="accelerate", affected="<=1.14.0", fixed=None)
+    value["security_advisory"]["severity"] = "medium"
+    (tmp_path / "pyproject.toml").write_bytes(PROJECT)
+    (tmp_path / "uv.lock").write_bytes(lock(*versions, package="accelerate"))
+    alerts = tmp_path / "alerts.json"
+    alerts.write_text(json.dumps([value]))
+    output = tmp_path / "report.json"
+    args = ["--root", str(tmp_path), "--alerts", str(alerts),
+            "--repository", REPOSITORY]
+    expected_exit = 1 if affected else 0
+    assert review.main([*args, "--out", str(output)]) == expected_exit
+    summary = json.loads(capsys.readouterr().out)
+    report = json.loads(output.read_bytes())
+    row = report["alerts"][0]
+    assert row["reported_first_patched_version"] is None
+    assert row["reported_range"] == "<=1.14.0"
+    assert row["locked_versions"] == list(versions)
+    assert row["affected_versions"] == affected
+    assert row["status"] == ("affected" if affected else "outside_reported_range")
+    assert summary["status"] == report["status"] == (
+        "affected" if affected else "no_reported_range_matches"
+    )
+    assert ("outside_reported_range_not_all_vulnerabilities_fixed_or_github_alert_closed"
+            in report["limitations"])
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    assert review.main([*args, "--verify", str(output)]) == expected_exit
+    assert before == {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+
+
 @pytest.mark.parametrize("range_text", ["<12,>=13", "==12,!=12", ">=13,<13", "==12.*,>=13"])
 def test_self_contradictory_advisory_ranges_require_review(range_text):
     report = compare([alert(affected=range_text)])
