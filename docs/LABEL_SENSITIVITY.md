@@ -431,8 +431,13 @@ validator raises `ValueError` on rejection.
 
 This check cannot establish actual dataset membership, bind the reported hashes
 to source files, or authenticate the reviews or executions. Source-based replay
-is a separate operation. No browser UI support or inclusion in the existing
-nine-file review bundle is claimed for this milestone.
+is a separate operation. The matching unreleased LureScope source now also
+provides a private **Evidence JSON** browser view of these counts and complete
+review-pair coverage. It independently checks the supplied arithmetic but remains
+reported/unverified, with no source replay or automatic adjudication. Its 8 MiB,
+125,000-value JSON budget can reject otherwise valid larger reports; use the CLI
+for those. Neither interface adds this format to the existing nine-file review
+bundle, and hosted availability is not implied by source changes.
 
 ## Limits, privacy and interpretation
 

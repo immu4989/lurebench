@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Document the paired source-only browser review of reference-count/rate reports,
+  including exact fractions, missing classes and the smaller browser intake
+  budget. Producer formats and source-replay semantics are unchanged.
+
 - Record the upstream Accelerate no-fix position and tagged-code review; add
   retained-alert regression cases distinguishing advisory-range membership from
   a verified fix. Dependencies and model-loading boundaries remain unchanged.

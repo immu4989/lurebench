@@ -246,8 +246,15 @@ Its independent consumer admits at most 8 MiB, validates the nested report and
 recomputes the rates without importing producer code. It returns
 `status: reported_unverified` and `source_verified: false`; exit 0 means valid
 inspection, not source replay. Invalid input exits 2. A producer-sized report can
-therefore exceed the consumer's smaller intake limit. No browser support is
-claimed for this new format.
+therefore exceed the consumer's smaller intake limit.
+
+The matching unreleased LureScope source also accepts `label-rates.json` in its
+private **Evidence JSON** browser view. It recomputes internal arithmetic and
+shows exact signed fractions, both count/rate assumptions, full review coverage,
+and sometimes/always-absent classes without claiming a winner. The browser's
+additional 125,000-value JSON budget can reject otherwise valid CLI-sized reports.
+No report is uploaded, but counts and hashes remain potentially identifying.
+This is source-only support, not a claim that the hosted lab has been updated.
 
 ## Privacy and operational limits
 

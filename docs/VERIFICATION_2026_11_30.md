@@ -1380,6 +1380,30 @@ and public 0.11.0 packages are unchanged. Earlier dependency findings and the
 coordinated-release/external-pilot requirements remain separate. Nothing was
 pushed, released or deployed.
 
+## Paired private browser review
+
+The companion browser now independently inspects reference-count and conditional
+reference-rate reports. This producer change documents the paired workflow;
+producer runtime code, report formats and source-replay semantics are unchanged.
+
+- Full producer suite: **6,380 passed / 54 skipped / 15 warnings**, with the
+  explicit pinned pip-policy checks enabled.
+- Paired consumer suite: **5,900 passed / 10 skipped / 16 warnings**; all
+  **220 browser tests** passed. Independent browser oracles enumerate 200 small
+  cohorts; this is arithmetic verification, not measured detector effectiveness.
+- Both hash-pinned builds and artifact gates passed. Installed consumer browser
+  and model-blocked checks passed outside the checkout. From the consumer source
+  archive, **56 focused Python tests** and **55 focused Node tests** passed.
+- Changed files matched the tested source archives byte-for-byte before this
+  verification record was added. Logs and artifacts are private temporary files
+  under `/private/tmp/lure-browser-labels.FixL5V`, not a public evidence archive.
+
+Browser inspection retains the smaller 8 MiB / depth-64 / 125,000-value budget,
+unverified status, undefined classes and marginal-bound limitations. Use the CLI
+for reports beyond browser limits and replay all six original sources separately.
+No provider call, public package release, external pilot or deployment approval
+is established by these checks. Earlier dependency findings remain separate.
+
 ## Remaining external work
 
 Independent external pilot validation and coordinated producer/consumer release
