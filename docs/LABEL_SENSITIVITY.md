@@ -42,7 +42,7 @@ lurescope inspect-label-sensitivity private-label-demo/label-sensitivity.json
 
 Expect a correct-count interval of `[-2, 2]`, direction `unresolved`, and status
 `reported_unverified`. The inspector checks arithmetic, not the source files.
-LureScope's unreleased 13-check producer profile includes synthetic sensitivity
+LureScope's unreleased 14-check producer profile includes synthetic sensitivity
 and private replay probes. To verify your own report, use the
 [eight-file label review bundle](LABEL_REVIEW_BUNDLE.md); the nine-file
 operational-group bundle covers a different format.

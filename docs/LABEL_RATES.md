@@ -6,7 +6,7 @@ Unreleased, source-branch-only extension governed by the frozen
 nine-file operational-group bundle and its commands. To hand off a rate report
 and all six sources to an approved reviewer, use the separate
 [private label bundle](LABEL_REVIEW_BUNDLE.md) with `--kind rates`. The paired
-LureScope v4 profile exercises both report types and both review protocols.
+LureScope v5 profile exercises both report types and both review protocols.
 
 The question is narrow: how far can a candidate-minus-baseline response-rate
 difference move when allowed reference choices change both class membership and

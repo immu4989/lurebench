@@ -640,6 +640,15 @@ def check(root: Path) -> None:
                 raise ValueError("installed panel command returned unexpected status")
             return json.loads(output.getvalue())
 
+        size = command(["audit-size", "--population", "1000", "--max-total", "10"], 0)
+        if size["minimum_clean_sample"] != 238:
+            raise ValueError("installed clean audit planner returned the wrong size")
+        for unresolved, upper in ((0, 10), (1, 17)):
+            limit = command(["audit-bound", "--population", "1000", "--sample", "238",
+                             "--confirmed", "0", "--unresolved", str(unresolved)], 0)
+            if limit["upper_fraction"] != {"numerator": upper, "denominator": 1000}:
+                raise ValueError("installed finite audit lost unresolved cases")
+
         evaluated = command(["eval", "--dataset", str(work / "records.jsonl"),
                              "--bootstrap", "20", "--seed", "41", "--json"], 0)[0]
         if (evaluated["metrics"]["n"] != 8 or evaluated["confidence_intervals"]["auc"] is not None

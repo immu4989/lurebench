@@ -212,7 +212,7 @@ displays this report with separate new/removed-wrong cases, within-case frequenc
 directions and class counts. It checks necessary aggregate consistency, not source
 hashes or membership; run the verifier above against all retained inputs. The
 browser's 8 MiB intake limit is smaller than the producer's report allowance, and
-the v4 compatibility profile includes a finite producer comparison
+the v5 compatibility profile includes a finite producer comparison
 check, separate from browser validation and public-release support. See the
 [reviewer guide](https://github.com/immu4989/lurescope/blob/feat/lurepermit-lurerange/docs/EVIDENCE_EXPLORER.md#cross-run-operational-group-comparison-claims).
 

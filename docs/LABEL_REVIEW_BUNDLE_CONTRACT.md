@@ -95,7 +95,8 @@ intervals or permission to waive incomplete-review stop conditions.
 Test both kinds, all source bindings, malformed/mutated data, byte/type exactness,
 private publication, source relocation, no source modifications, installed-wheel
 use without model frameworks, extracted-source tests, and the old bundle unchanged.
-The consumer profile becomes v4 with 13 finite probes: existing nine plus count
+The original consumer profile v4 added four checks to the existing nine: count
 sensitivity, conditional rates, private label review and private trial review.
+Profile v5 retains all 13 and adds the [finite audit](FINITE_AUDIT.md) check.
 Missing public producer capabilities must still fail the gate, never be skipped
 into a compatible result or silently repaired.

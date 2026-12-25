@@ -689,6 +689,36 @@ def _cmd_audit_splits(args: argparse.Namespace) -> int:
     return int(args.fail_on_leakage and not audit.passed)
 
 
+def _cmd_finite_audit(args: argparse.Namespace) -> int:
+    from .finite_audit import audit_bound, clearance_margin, minimum_clean_sample
+
+    try:
+        if args.command == "audit-bound":
+            result = audit_bound(
+                args.population, args.sample, args.confirmed, args.unresolved, args.confidence_bps
+            )
+        elif args.command == "audit-margin":
+            result = clearance_margin(
+                args.population, args.sample, args.confirmed, args.unresolved,
+                args.max_total, args.confidence_bps,
+            )
+        else:
+            result = {
+                "schema": "lurebench-finite-audit-size-v1",
+                "population": args.population,
+                "max_total": args.max_total,
+                "confidence_bps": args.confidence_bps,
+                "minimum_clean_sample": minimum_clean_sample(
+                    args.population, args.max_total, args.confidence_bps
+                ),
+            }
+    except ValueError as exc:
+        print(f"! {args.command}: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(result, indent=2, allow_nan=False))
+    return 0
+
+
 def _cmd_calibrate(args: argparse.Namespace) -> int:
     from .harness import TASK_TARGET
     from .lineage import lineage_components
@@ -3079,6 +3109,17 @@ def _cmd_checkpoint_inspect(args: argparse.Namespace) -> int:
         return 2
 
 
+class _SingleAuditValue(argparse.Action):
+    """Track explicit flags per parse, including values equal to the default."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        seen = vars(namespace).setdefault("_audit_seen", set())
+        if self.dest in seen:
+            parser.error(f"duplicate argument: {option_string}")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 class _SingleReviewValue(argparse.Action):
     """Do not silently replace a private source, destination or review kind."""
 
@@ -4398,6 +4439,65 @@ def build_parser() -> argparse.ArgumentParser:
         help="exit non-zero when any cross-split leakage is found",
     )
     p_audit.set_defaults(func=_cmd_audit_splits)
+
+    sampling = (
+        "Assumes a fixed-size simple random sample without replacement. "
+        "The total includes the sample. No claim about future mail or recall."
+    )
+    p_bound = sub.add_parser(
+        "audit-bound", allow_abbrev=False,
+        help="compute an exact upper confidence bound on the population event total",
+        description=(
+            "Report an exact one-sided upper confidence bound as JSON. "
+            "Confirmed and unresolved counts must sum to at most the sample size. "
+            "Unresolved cases count as possible events. " + sampling
+        ),
+    )
+    p_size = sub.add_parser(
+        "audit-size", allow_abbrev=False,
+        help="find the smallest clean sample for a target upper bound",
+        description=(
+            "Report the minimum sample size as JSON for a one-sided upper bound "
+            "at or below --max-total with zero confirmed and zero unresolved cases. "
+            + sampling
+        ),
+    )
+    p_margin = sub.add_parser(
+        "audit-margin", allow_abbrev=False,
+        help="stress-test an audit target against mistaken clearances",
+        description=(
+            "Find the first number of mistaken clearances that would put the upper "
+            "limit above a fixed target. Not an estimate of reviewer error. " + sampling
+        ),
+    )
+    for p_finite in (p_bound, p_size, p_margin):
+        p_finite.add_argument(
+            "--population", type=int, required=True, action=_SingleAuditValue,
+            help="total population size (1 to 10000)",
+        )
+        p_finite.add_argument(
+            "--confidence-bps", type=int, default=9500, action=_SingleAuditValue,
+            help="confidence in basis points (1 to 9999; default: %(default)s)",
+        )
+        p_finite.set_defaults(func=_cmd_finite_audit)
+    for p_counts in (p_bound, p_margin):
+        p_counts.add_argument(
+            "--sample", type=int, required=True, action=_SingleAuditValue,
+            help="sample size (1 to population size)",
+        )
+        p_counts.add_argument(
+            "--confirmed", type=int, required=True, action=_SingleAuditValue,
+            help="number of confirmed events in the sample",
+        )
+        p_counts.add_argument(
+            "--unresolved", type=int, required=True, action=_SingleAuditValue,
+            help="number of sampled cases neither confirmed nor cleared",
+        )
+    for p_target in (p_size, p_margin):
+        p_target.add_argument(
+            "--max-total", type=int, required=True, action=_SingleAuditValue,
+            help="largest acceptable upper bound on total events (0 to population size)",
+        )
 
     p_cal = sub.add_parser(
         "calibrate", help="select a decision threshold on validation data and export a policy"

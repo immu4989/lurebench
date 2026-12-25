@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Use `audit-margin` to find how many mistaken clearances would put the
+  finite-population upper count over a specified target.
+
+- Plan a fixed-size random audit without replacement using `audit-size`.
+  Use `audit-bound` for an exact one-sided upper limit on the event total in
+  that finite population, counting all unresolved selections as possible events.
+
 - Prepare separate randomized, private reviewer assignments. Merge complete
   token-bound replies into existing label evidence and replay them offline,
   retaining disagreement, uncertainty and unfinished reviews.

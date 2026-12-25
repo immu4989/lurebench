@@ -1462,6 +1462,30 @@ and no release, public evidence archive or production deployment was made.
   matched with the installed producer. These scripted choices test accounting,
   not reviewer independence, identity or classifier quality.
 
+## Fixed-population audit — 25 December 2026
+
+- The [finite audit](FINITE_AUDIT.md) changes passed the full local checkout
+  suite: **7,068 passed, 54 skipped, 15 warnings**, plus 25 passing subtests.
+  Both installer and profile checks were enabled. The CLI and statistics
+  tests from the source archive passed on Python 3.11, 3.12 and 3.13 (114
+  tests plus 25 subtests on each); adding the documentation checks gave 116
+  passing tests on the checkout's Python 3.13 environment.
+- Exact enumeration checked each sample size and event count through
+  population nine at seven confidence levels, including equality at the
+  cutoff. Independent checks of the two adjacent totals agreed with SciPy
+  on 800 synthetic cases. The 1,000-unit example first excludes 11 events
+  at 238 clear reviews, not 237. One unresolved review raises the bound to 17.
+- Hash-pinned builds and package gates passed. Before this verification entry,
+  all 13 changed files matched the source archive and 344 installed files
+  matched the built wheel. The installed commands ran without optional model
+  dependencies. On Python 3.11, the installed LureScope check independently
+  confirmed 2,500 synthetic endpoints and rejected 5,000 neighboring totals.
+  Each planned clean sample also met the target at its minimum size.
+
+These are software checks on synthetic counts, not evidence that a particular
+operational frame, randomization or review process is valid. The new API is
+not present in the public 0.11.0 producer.
+
 ## Remaining external work
 
 Independent external pilot validation and coordinated producer/consumer release

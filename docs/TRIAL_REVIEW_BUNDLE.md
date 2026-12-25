@@ -109,7 +109,7 @@ The command does not establish fairness, sampling adequacy, model quality,
 government acceptance or deployment permission. The structural manifest schema
 does not replace semantic replay.
 
-The matching source-branch LureScope v4 capability profile runs 13 probes,
+The matching source-branch LureScope v5 capability profile runs 14 probes,
 including private trial review and [private label review](LABEL_REVIEW_BUNDLE.md).
 The probes test the producer. The transfer check tests the delivered bytes.
 Neither replaces source replay.

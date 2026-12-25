@@ -45,6 +45,7 @@ One schema. Three evaluation regimes. Honest answers about what survives deploym
 |---|---|
 | Compare predictions from your private detector, without sharing messages or calling a provider | [Bring your own predictions — offline tutorial](docs/EXTERNAL_PREDICTIONS.md) **(unreleased)** |
 | Run a baseline benchmark without API keys | [Quickstart](#quickstart) |
+| Plan a random spot check and bound missed fraud in one fixed queue, including unresolved reviews | [Finite-population audit](docs/FINITE_AUDIT.md) **(unreleased)** |
 | Compare a model upgrade while retaining abstentions and related-message families | [Paired comparisons and grouped uncertainty](docs/PAIRED_COMPARISON.md) **(unreleased)** |
 | Collect two separate reviews without exposing stored labels or the other person's decisions | [Private assignments, response merge and replay](docs/LABEL_ASSIGNMENTS.md) **(unreleased)** |
 | Check whether disputed human labels could reverse an apparent model improvement | [Reference-label sensitivity — offline demo and exact replay](docs/LABEL_SENSITIVITY.md) **(unreleased)** |
