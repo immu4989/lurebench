@@ -9,6 +9,18 @@ from test_trial_review import sources as sources
 
 from lurebench import trial_review as review
 from lurebench.cli import main
+from lurebench.predictions import _json_bytes
+from lurebench.trial_slice_comparison import compare_trial_slices
+
+
+def test_group_export_does_not_treat_an_abbreviation_as_consent(tmp_path):
+    options = ("dataset", "baseline-plan", "baseline-outcomes", "baseline-slices",
+               "candidate-plan", "candidate-outcomes", "candidate-slices", "report", "out")
+    args = [part for name in options for part in ("--" + name, str(tmp_path / name))]
+    with pytest.raises(SystemExit) as exc:
+        main(["export-trial-review", *args, "--include"])
+    assert exc.value.code == 2
+    assert not (tmp_path / "out").exists()
 
 
 @pytest.mark.parametrize("name", ["report.json", "manifest.json"])
@@ -75,4 +87,30 @@ def test_empty_report_cannot_be_exported_or_repaired(evidence, tmp_path):
     with pytest.raises(ValueError, match="exactly reproduce"):
         export(evidence, target)
     assert not target.exists()
+    assert snapshot(evidence) == before
+
+
+def test_self_consistent_substitution_during_export_is_not_the_captured_study(
+    evidence, tmp_path, monkeypatch,
+):
+    target = tmp_path / "bundle"
+    original = review.verify_trial_review
+    before = snapshot(evidence)
+
+    def substitute_then_verify(root):
+        # All individual files are valid and the new directory can replay on
+        # its own. Its receipt must not be issued for the original sources.
+        changed = root / "candidate-outcomes.json"
+        changed.write_bytes(changed.read_bytes() + b"\n")
+        report = compare_trial_slices(*(root / name for name in review.FILES[:-1]))
+        (root / "report.json").write_bytes(_json_bytes(report))
+        raw = {name: (root / name).read_bytes() for name in review.FILES}
+        (root / "manifest.json").write_bytes(_json_bytes(review._manifest(raw)))
+        result = original(root)
+        assert result["matches_replay"] is True
+        return result
+
+    monkeypatch.setattr(review, "verify_trial_review", substitute_then_verify)
+    with pytest.raises(ValueError, match="captured study"):
+        export(evidence, target)
     assert snapshot(evidence) == before

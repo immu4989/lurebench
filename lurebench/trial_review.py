@@ -130,8 +130,8 @@ def export_trial_review(dataset, baseline_plan, baseline_outcomes, baseline_slic
     manifest = _json_bytes(_manifest(raw))
     _write_new(root / "manifest.json", manifest)
     verified = verify_trial_review(root)
-    if not verified["matches_replay"]:
-        raise ValueError("exported trial review did not reproduce")
+    if not verified["matches_replay"] or verified["manifest_sha256"] != _sha(manifest):
+        raise ValueError("exported trial review did not reproduce the captured study")
     return {"schema": "lurebench-trial-review-export-v1", "matches_replay": True,
             "files": len(FILES) + 1, "bytes": sum(map(len, raw.values())) + len(manifest),
             "replayed_state": result["state"], "coverage": result["coverage"],

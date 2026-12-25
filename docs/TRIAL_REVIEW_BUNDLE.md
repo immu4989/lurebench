@@ -27,7 +27,9 @@ not a Google standard, endorsed integration or independent validity assessment.
 
 First produce and retain a comparison using `compare-trial-slices`. Its execution
 may be incomplete or contain errors; those facts are preserved rather than hidden.
-Then explicitly acknowledge inclusion of the entire labeled source:
+Spell out every option: `export-trial-review` rejects abbreviations. Even for
+synthetic data, use the full `--include-private-source` flag to acknowledge
+inclusion of the entire labeled source:
 
 ```sh
 lurebench export-trial-review --dataset approved-private.jsonl \
@@ -58,19 +60,27 @@ private-review/
 ```
 
 The manifest records fixed filenames, byte counts and SHA-256 digests, not original
-paths or commands. It is written last. I/O failure can leave a private partial
-directory, which cannot verify; retain it for investigation and use a new output
-path for a retry. Publication is not an atomic multi-file crash transaction.
+paths or commands. Export writes it last, replays the finished directory and checks
+its manifest digest against the one computed from the captured study. A different
+study fails this check even if it replays successfully on its own.
+
+Retain the successful export's `manifest_sha256` separately from the bundle.
+Publication is not atomic. An I/O failure can leave a private partial directory;
+preserve it for investigation and retry at a new path.
 
 ## Verify after approved private transfer
 
-Using a reviewed compatible LureBench installation:
+First run `lurescope check-review-transfer --kind groups` with the received
+directory and independently retained export digest (see LureScope's
+`docs/REVIEW_TRANSFER.md`). Stop on mismatch. For source replay, use a reviewed
+compatible LureBench installation:
 
 ```sh
 lurebench verify-trial-review --bundle private-review
 ```
 
-The directory can be relocated. No original files or paths are consulted. The
+Compare the returned manifest digest with the independently protected export
+digest again. The directory can be relocated. No original paths are consulted. The
 verifier admits exactly the nine fixed filenames, reads bounded regular files,
 checks private mode bits on POSIX, reconstructs the comparison from its seven
 sources, and checks both exact report and manifest bytes. Verification is read-only.
@@ -99,11 +109,14 @@ The command does not establish fairness, sampling adequacy, model quality,
 government acceptance or deployment permission. The structural manifest schema
 does not replace semantic replay.
 
-For visual inspection in the matching source-branch LureScope, open only
-`report.json` in its local Evidence JSON viewer. That view remains
-reported/unverified; it does not verify this directory or its sources. The v3
-consumer capability profile checks group accounting/comparison, not this new
-bundle protocol. A CLI replay result is not automatically trusted by the browser.
+The matching source-branch LureScope v4 capability profile runs 13 probes,
+including private trial review and [private label review](LABEL_REVIEW_BUNDLE.md).
+The probes test the producer. The transfer check tests the delivered bytes.
+Neither replaces source replay.
+
+For visual inspection, open only `report.json` in LureScope's local Evidence
+JSON viewer. It remains reported/unverified: the browser does not verify the
+directory or inherit a CLI replay result.
 
 ## Synthetic tutorial
 

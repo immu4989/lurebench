@@ -3,8 +3,10 @@
 Unreleased, source-branch-only extension governed by the frozen
 [label-rates contract](LABEL_RATES_CONTRACT.md). This is separate from the existing
 [label-sensitivity count report](LABEL_SENSITIVITY.md), its earlier demo, the
-nine-file review bundle and the nine-probe capability gate. Their v1 formats and
-commands are unchanged; those older checks do not automatically cover this format.
+nine-file operational-group bundle and its commands. To hand off a rate report
+and all six sources to an approved reviewer, use the separate
+[private label bundle](LABEL_REVIEW_BUNDLE.md) with `--kind rates`. The paired
+LureScope v4 profile exercises both report types and both review protocols.
 
 The question is narrow: how far can a candidate-minus-baseline response-rate
 difference move when allowed reference choices change both class membership and

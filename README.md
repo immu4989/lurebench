@@ -48,6 +48,7 @@ One schema. Three evaluation regimes. Honest answers about what survives deploym
 | Compare a model upgrade while retaining abstentions and related-message families | [Paired comparisons and grouped uncertainty](docs/PAIRED_COMPARISON.md) **(unreleased)** |
 | Check whether disputed human labels could reverse an apparent model improvement | [Reference-label sensitivity — offline demo and exact replay](docs/LABEL_SENSITIVITY.md) **(unreleased)** |
 | Compare false alarms and missed fraud when disputed labels change the class denominator | [Exact conditional rate bounds, missing classes and no-decisions](docs/LABEL_RATES.md) **(unreleased)** |
+| Let an approved reviewer reproduce a disputed-label study offline | [Private eight-file bundle and synthetic demo](docs/LABEL_REVIEW_BUNDLE.md) **(unreleased)** |
 | Test agent authorization boundaries | [Permit scenarios and limitations](docs/LUREPERMIT_LURERANGE.md) |
 | Contribute a useful case or integration | [Research priorities and community roadmap](docs/COMMUNITY_RESEARCH_ROADMAP.md) |
 | Keep synthetic development failures reproducible without mixing them into held-out splits | [Offline regression cases and contribution workflow](docs/COMMUNITY_RESEARCH_ROADMAP.md#development-regression-cases-unreleased) **(unreleased)** |

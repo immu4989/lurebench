@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Export and replay private eight-file reference-label bundles for count and
+  conditional-rate reports. Keep all six sources and the exact retained report
+  together. Require explicit raw-source acknowledgement and a separate kind.
+- Require the group-review exporter to check the final manifest against the
+  captured study before issuing its receipt. Export options, including consent,
+  must be spelled in full. The nine-file group format is unchanged.
+
 - Document the paired source-only browser review of reference-count/rate reports,
   including exact fractions, missing classes and the smaller browser intake
   budget. Producer formats and source-replay semantics are unchanged.

@@ -437,7 +437,9 @@ review-pair coverage. It independently checks the supplied arithmetic but remain
 reported/unverified, with no source replay or automatic adjudication. Its 8 MiB,
 125,000-value JSON budget can reject otherwise valid larger reports; use the CLI
 for those. Neither interface adds this format to the existing nine-file review
-bundle, and hosted availability is not implied by source changes.
+bundle, and hosted availability is not implied by source changes. For an
+approved reviewer who may see the original messages and labels, export a
+[private label review bundle](LABEL_REVIEW_BUNDLE.md) with `--kind sensitivity`.
 
 ## Limits, privacy and interpretation
 

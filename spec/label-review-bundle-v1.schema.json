@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/immu4989/lurebench/spec/label-review-bundle-v1.schema.json",
+  "title": "Private reference-label review bundle manifest, version 1",
+  "description": "Structure of an exported manifest only, not source replay or authentication. The entire bundle contains private evidence and must remain private.",
+  "$comment": "verify-label-review enforces the 16 KiB manifest limit, canonical bytes (including integer tokens), private file layout, actual sizes and digests, and exact report reconstruction for the caller-selected kind.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "kind", "contains_private_source", "files", "limitations"],
+  "properties": {
+    "schema": {"const": "lurebench-label-review-bundle-v1"},
+    "kind": {"enum": ["sensitivity", "rates"]},
+    "contains_private_source": {"const": true},
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dataset.jsonl",
+        "baseline-plan.json",
+        "baseline-outcomes.json",
+        "candidate-plan.json",
+        "candidate-outcomes.json",
+        "evidence.json",
+        "report.json"
+      ],
+      "properties": {
+        "dataset.jsonl": {"$ref": "#/$defs/dataset"},
+        "baseline-plan.json": {"$ref": "#/$defs/plan"},
+        "baseline-outcomes.json": {"$ref": "#/$defs/payload"},
+        "candidate-plan.json": {"$ref": "#/$defs/plan"},
+        "candidate-outcomes.json": {"$ref": "#/$defs/payload"},
+        "evidence.json": {"$ref": "#/$defs/payload"},
+        "report.json": {"$ref": "#/$defs/payload"}
+      }
+    },
+    "limitations": {
+      "const": [
+        "contains_raw_messages_labels_identifiers_metadata_and_review_evidence_keep_private",
+        "not_anonymized_redacted_encrypted_or_safe_for_label_withheld_evaluator_handoff",
+        "hashes_and_replay_do_not_authenticate_origin_execution_or_reviewer_independence",
+        "consistently_rewritten_evidence_can_pass",
+        "finite_marginal_sensitivity_not_joint_or_population_inference",
+        "not_adjudication_model_rerun_or_deployment_approval",
+        "trusted_quiescent_filesystem_not_atomic_capture_or_crash_transaction",
+        "private_mode_bits_are_not_a_full_acl_transport_or_disclosure_risk_assessment"
+      ]
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64,
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "dataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bytes", "sha256"],
+      "properties": {
+        "bytes": {"type": "integer", "minimum": 1, "maximum": 67108864},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bytes", "sha256"],
+      "properties": {
+        "bytes": {"type": "integer", "minimum": 1, "maximum": 65536},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bytes", "sha256"],
+      "properties": {
+        "bytes": {"type": "integer", "minimum": 1, "maximum": 16777216},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    }
+  }
+}

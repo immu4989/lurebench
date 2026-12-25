@@ -92,6 +92,7 @@ packages = ["lurebench"]
 "spec/trial-review-bundle-v1.schema.json" = "lurebench/spec/trial-review-bundle-v1.schema.json"
 "spec/label-evidence-v1.schema.json" = "lurebench/spec/label-evidence-v1.schema.json"
 "spec/label-rates-v1.schema.json" = "lurebench/spec/label-rates-v1.schema.json"
+"spec/label-review-bundle-v1.schema.json" = "lurebench/spec/label-review-bundle-v1.schema.json"
 "spec/label-sensitivity-v1.schema.json" = "lurebench/spec/label-sensitivity-v1.schema.json"
 "spec/trial-comparison-v1.schema.json" = "lurebench/spec/trial-comparison-v1.schema.json"
 "spec/trial-comparison-v2.schema.json" = "lurebench/spec/trial-comparison-v2.schema.json"

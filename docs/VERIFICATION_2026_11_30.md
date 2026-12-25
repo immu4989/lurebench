@@ -1404,6 +1404,25 @@ for reports beyond browser limits and replay all six original sources separately
 No provider call, public package release, external pilot or deployment approval
 is established by these checks. Earlier dependency findings remain separate.
 
+## Private reference-label review and independently checked delivery
+
+- Full producer suite with pinned pip-policy checks: **6,657 passed, 54 skipped,
+  15 warnings**. The operational-group regression reproduced a successful export
+  of a substituted, internally consistent study before the fix. Publication now
+  requires the verified manifest to match the original capture in both exporters.
+- Hash-pinned builds, artifact gates and the installed panel check passed. From
+  the extracted producer source archive, **331 tests** covering both private
+  review workflows, distribution and documentation passed. All 21 changed files
+  matched the tested source archive before this verification record was added.
+- With the two locally built wheels outside either checkout, synthetic sensitivity,
+  rates and operational-group deliveries passed independent CLI byte checks, source
+  replay and a second comparison with the export digest. An alternative rates
+  study passed its own replay but failed against the first study's protected pin.
+  A wrong kind and incorrect pins were also rejected.
+
+These results apply to the paired local builds. They establish neither origin
+authentication nor reviewer independence, and do not describe a public release.
+
 ## Remaining external work
 
 Independent external pilot validation and coordinated producer/consumer release

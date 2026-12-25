@@ -335,6 +335,33 @@ def _cmd_label_rates(args: argparse.Namespace) -> int:
         return 2
 
 
+def _cmd_label_review(args: argparse.Namespace) -> int:
+    from .label_review import export_label_review, verify_label_review
+    from .label_sensitivity import SOURCE_NAMES
+
+    try:
+        if args.verify_label_review:
+            result = verify_label_review(Path(args.bundle), kind=args.kind)
+        else:
+            sources = tuple(Path(getattr(args, name)) for name in SOURCE_NAMES)
+            result = export_label_review(
+                *sources, Path(args.report), Path(args.out), kind=args.kind,
+                include_private_source=args.include_private_source,
+            )
+        if result["matches_replay"] is True:
+            status = 0
+        elif args.verify_label_review and result["matches_replay"] is False:
+            status = 1
+        else:
+            raise ValueError("invalid private label review result")
+        print(json.dumps(result, indent=2, allow_nan=False))
+        return status
+    except Exception:  # Never expose paths or private evidence in exception text or tracebacks.
+        warning = "" if args.verify_label_review else "; a partial private directory may remain"
+        print(f"! private label review rejected; no uploads or model calls{warning}", file=sys.stderr)
+        return 2
+
+
 def _cmd_inspect_trials(args: argparse.Namespace) -> int:
     from .inspect_trials import convert_inspect_trials, verify_inspect_trials
 
@@ -2997,8 +3024,34 @@ def _cmd_checkpoint_inspect(args: argparse.Namespace) -> int:
         return 2
 
 
+class _SingleReviewValue(argparse.Action):
+    """Do not silently replace a private source, destination or review kind."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        if getattr(namespace, self.dest, None) is not None:
+            parser.error("duplicate private review argument")
+        setattr(namespace, self.dest, values)
+
+
+class _CommandParser(argparse.ArgumentParser):
+    def error(self, message):
+        if self.get_default("func") is _cmd_label_review:
+            message = "invalid private label review arguments; see --help"
+        super().error(message)
+
+    def parse_known_args(self, args=None, namespace=None):
+        parsed, extras = super().parse_known_args(args, namespace)
+        # Otherwise argparse forwards unknown options and values to the parent,
+        # which echoes them verbatim even if the subcommand redacts its errors.
+        if extras and getattr(parsed, "func", None) is _cmd_label_review:
+            self.error("unexpected private label review arguments")
+        return parsed, extras
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="lurebench", description=__doc__)
+    from .label_sensitivity import SOURCE_NAMES
+
+    parser = _CommandParser(prog="lurebench", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_checkpoint = sub.add_parser(
@@ -3180,7 +3233,7 @@ def build_parser() -> argparse.ArgumentParser:
         p_slice_comparison.set_defaults(func=_cmd_trial_slice_comparison, verify_slice_comparison=verify_slice)
 
     for operation in ("export", "verify"):
-        p_review = sub.add_parser(f"{operation}-trial-review",
+        p_review = sub.add_parser(f"{operation}-trial-review", allow_abbrev=operation != "export",
                                   help="private group-comparison replay bundle; contains raw labels and messages")
         if operation == "export":
             for name in ("dataset", "baseline-plan", "baseline-outcomes", "baseline-slices",
@@ -3212,6 +3265,26 @@ def build_parser() -> argparse.ArgumentParser:
             p_rates.add_argument(f"--{name}", required=True)
         p_rates.add_argument("--report" if operation == "verify" else "--out", required=True)
         p_rates.set_defaults(func=_cmd_label_rates, verify_label_rates=operation == "verify")
+
+    for operation in ("export", "verify"):
+        p_label_review = sub.add_parser(
+            f"{operation}-label-review", allow_abbrev=False,
+            help=f"{operation} a private reference-label replay bundle offline",
+            description="Private replay only. Bundles contain raw messages, labels and reviewer evidence.",
+        )
+        p_label_review.add_argument("--kind", choices=("sensitivity", "rates"), required=True,
+                                    action=_SingleReviewValue)
+        if operation == "export":
+            for name in (*SOURCE_NAMES, "report", "out"):
+                p_label_review.add_argument("--" + name.replace("_", "-"), required=True,
+                                            action=_SingleReviewValue)
+            p_label_review.add_argument(
+                "--include-private-source", action="store_true", required=True,
+                help="acknowledge inclusion of private sources, even for synthetic data",
+            )
+        else:
+            p_label_review.add_argument("--bundle", required=True, action=_SingleReviewValue)
+        p_label_review.set_defaults(func=_cmd_label_review, verify_label_review=operation == "verify")
 
     for operation in ("prepare", "verify", "convert", "verify-predictions"):
         command = "verify-handoff-predictions" if operation == "verify-predictions" else f"{operation}-handoff"

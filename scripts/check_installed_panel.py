@@ -32,6 +32,37 @@ class ForbidOptionalImports(importlib.abc.MetaPathFinder):
         return None
 
 
+def _check_relocated_label_review(command, bundle: Path, kind: str, receipt: dict) -> None:
+    def snapshot():
+        return {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in bundle.iterdir()}
+
+    def verify(status):
+        before = snapshot()
+        result = command(["verify-label-review", "--kind", kind, "--bundle", str(bundle)], status)
+        if snapshot() != before:
+            raise ValueError(f"installed {kind} review verification modified retained files")
+        if (result["schema"] != "lurebench-label-review-verification-v1"
+                or result["kind"] != kind or result["records"] != 2
+                or result["trials_per_record"] != 3):
+            raise ValueError(f"installed {kind} review lost its replay metadata")
+        return result
+
+    verified = verify(0)
+    if (verified["matches_replay"] is not True or verified["manifest_matches"] is not True
+            or verified["report_matches"] is not True
+            or verified["manifest_sha256"] != receipt["manifest_sha256"]):
+        raise ValueError(f"installed {kind} review did not reproduce after relocation")
+    for name in ("report.json", "manifest.json"):
+        path = bundle / name
+        original = path.read_bytes()
+        path.write_bytes(b"{")
+        mismatch = verify(1)
+        if (mismatch["matches_replay"] is not False or mismatch["manifest_matches"] is not False
+                or mismatch["report_matches"] is not (name == "manifest.json")):
+            raise ValueError(f"installed {kind} review misclassified malformed {name}")
+        path.write_bytes(original)
+
+
 def check(root: Path) -> None:
     root = root.resolve(strict=True)
     checkout = Path(__file__).resolve().parents[1]
@@ -645,7 +676,8 @@ def check(root: Path) -> None:
     )
 
     with tempfile.TemporaryDirectory(prefix="lure-prediction-install-") as directory:
-        work = Path(directory)
+        work = Path(directory) / "sources"
+        work.mkdir(mode=0o700)
         dataset, predictions = work / "messages.jsonl", work / "predictions.json"
         records = [Lure("one", "Synthetic positive", 1, "human", "phishing"),
                    Lure("two", "Synthetic negative", 0, "human", "benign")]
@@ -844,25 +876,48 @@ def check(root: Path) -> None:
         if not command(["verify-label-rates", *label_args,
                         "--report", str(rate_path)], 0)["matches_replay"]:
             raise ValueError("installed conditional rate report did not reproduce")
-        rate_path.write_bytes(rate_path.read_bytes() + b" ")
+        rate_bytes = rate_path.read_bytes()
+        rate_path.write_bytes(rate_bytes + b" ")
         if command(["verify-label-rates", *label_args,
                     "--report", str(rate_path)], 1)["matches_replay"]:
             raise ValueError("installed conditional rate replay ignored changed bytes")
+        rate_path.write_bytes(rate_bytes)
         rate_schema = root / "lurebench/spec/label-rates-v1.schema.json"
         if json.loads(rate_schema.read_bytes())["properties"]["schema"] != {
             "const": "lurebench-label-rates-v1",
         }:
             raise ValueError("installed conditional rate schema missing")
-        label_path.write_bytes(label_path.read_bytes() + b" ")
+        label_bytes = label_path.read_bytes()
+        label_path.write_bytes(label_bytes + b" ")
         if command(["verify-label-sensitivity", *label_args,
                     "--report", str(label_path)], 1)["matches_replay"]:
             raise ValueError("installed reference replay ignored changed bytes")
-        for kind in ("evidence", "sensitivity"):
+        label_path.write_bytes(label_bytes)
+        for kind in ("evidence", "sensitivity", "review-bundle"):
             label_schema = root / f"lurebench/spec/label-{kind}-v1.schema.json"
             if json.loads(label_schema.read_bytes())["properties"]["schema"] != {
                 "const": f"lurebench-label-{kind}-v1",
             }:
-                raise ValueError("installed reference sensitivity schema missing")
+                raise ValueError(f"installed label {kind} schema missing")
+
+        reviews = []
+        for kind, path in (("sensitivity", label_path), ("rates", rate_path)):
+            target = work / f"private-label-{kind}"
+            receipt = command(["export-label-review", *label_args, "--kind", kind,
+                               "--report", str(path), "--out", str(target),
+                               "--include-private-source"], 0)
+            if (receipt["schema"] != "lurebench-label-review-export-v1"
+                    or receipt["kind"] != kind or receipt["matches_replay"] is not True
+                    or receipt["files"] != 8 or len(list(target.iterdir())) != 8):
+                raise ValueError(f"installed {kind} review did not export eight files")
+            relocated = target.rename(Path(directory) / f"relocated-{kind}")
+            reviews.append((relocated, kind, receipt))
+        # Make all original paths unavailable during replay, then resume the trial checks.
+        retained = work.rename(Path(directory) / "retained")
+        for relocated, kind, receipt in reviews:
+            _check_relocated_label_review(command, relocated, kind, receipt)
+        retained.rename(work)
+
         comparison_path = work / "trial-comparison.json"
         compared = command(["compare-trials", *compare_args, "--out", str(comparison_path)], 0)
         if (compared["case_changes"]["new_any_wrong_response"] != 1 or
