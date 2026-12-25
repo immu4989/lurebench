@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Prepare separate randomized, private reviewer assignments. Merge complete
+  token-bound replies into existing label evidence and replay them offline,
+  retaining disagreement, uncertainty and unfinished reviews.
+
+- Compare a fresh installation's package files and metadata with a pinned
+  wheel before import. CI checks the installed bytes against the local build
+  record; separate approval of the artifact remains an operator responsibility.
+
+- Check retained `pip inspect` metadata against the selected lock profile.
+  Flag unexpected, missing and changed packages, and compare installed
+  versions with the supplied alerts even when the planned profile excludes them.
+
+- Require Transformers 5.25.0+ in the three model extras, the lock policy and
+  packaged pip constraints. Check the floor in built wheel metadata.
+- Compare a chosen core or extras installation with retained alerts offline.
+  Keep all universal-lock findings visible, including the unresolved optional
+  Accelerate advisory. Re-export for exact local verification.
+
 - Export and replay private eight-file reference-label bundles for count and
   conditional-rate reports. Keep all six sources and the exact retained report
   together. Require explicit raw-source acknowledgement and a separate kind.

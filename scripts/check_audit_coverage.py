@@ -106,7 +106,7 @@ def marker_environment(value):
     return dict(value)
 
 
-def inventory(raw, *, environment=None):
+def inventory(raw, *, environment=None, allow_empty_profile=False):
     environment = marker_environment(default_environment() if environment is None else environment)
     logical, pending = [], ""
     for line in raw.decode("utf-8").splitlines():
@@ -146,7 +146,9 @@ def inventory(raw, *, environment=None):
         if name in selected:
             raise ValueError("duplicate active package pin")
         selected[name] = package_version
-    if not selected:
+    # Only the distinct profile reviewer can establish that all declared
+    # requirements are inactive. The advisory audit still requires real pins.
+    if not selected and not allow_empty_profile:
         raise ValueError("no packages selected for this environment")
     return {
         "format": "lure-audit-inventory-v1",

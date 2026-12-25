@@ -60,7 +60,16 @@ def prepare_label_evidence(
     """
     _review_controls(reviewers, rubric)
     records, digest = _load_dataset(dataset)
-    document = {
+    document = _blank_document(records, digest, reviewers, rubric)
+    raw = _json_bytes(document)
+    if len(raw) > MAX_EVIDENCE_BYTES:
+        raise ValueError("label evidence exceeds its byte limit")
+    _write_new(output, raw)
+    return document
+
+
+def _blank_document(records, digest, reviewers, rubric):
+    return {
         "schema": SCHEMA,
         "task": "fraud",
         "policy": POLICY,
@@ -73,11 +82,6 @@ def prepare_label_evidence(
             for record in records
         ],
     }
-    raw = _json_bytes(document)
-    if len(raw) > MAX_EVIDENCE_BYTES:
-        raise ValueError("label evidence exceeds its byte limit")
-    _write_new(output, raw)
-    return document
 
 
 def load_label_evidence(dataset: Path, evidence: Path) -> dict:
@@ -105,6 +109,12 @@ def load_label_evidence(dataset: Path, evidence: Path) -> dict:
     records, dataset_digest = _load_dataset(dataset)
     if document["dataset_sha256"] != dataset_digest:
         raise ValueError("label evidence does not bind these exact dataset bytes")
+    return _account_document(document, records)
+
+
+def _account_document(document, records):
+    """Use the same ID checks and pair accounting for loaded and merged rows."""
+    rows = document["records"]
     if len(rows) != len(records):
         raise ValueError("label evidence must cover every dataset record exactly once")
     expected = {record.id: _sha(record.text.encode("utf-8")) for record in records}

@@ -82,6 +82,54 @@ findings among six Bench packages and one Scope package. That is dated evidence,
 not a guarantee or clearance of runtime findings. Hashes bind selected bytes;
 they do not authenticate publishers or establish government compliance.
 
+## Check a fresh installation before first import
+
+Disable bytecode compilation at install time. Keep storage quiescent and
+parent directories trusted and stable. From the reviewed checkout, run **one**
+example with a trusted Python 3.11+ outside the installation. Set `WHEEL` to
+the wheel path and `PIN` to an independently protected SHA-256 (64 lowercase
+hex digits), never a digest computed from the wheel under review.
+
+```sh
+# POSIX venv: adjust the Python version to match the installation.
+VENV=/absolute/private/venv
+python -B -I -S scripts/check_installed_wheel.py \
+  --wheel "$WHEEL" --expected-sha256 "$PIN" --package lurebench --root "$PWD" \
+  --site-packages "$VENV/lib/python3.11/site-packages"
+
+# Alternative: use the directory passed to uv pip install --target.
+TARGET=/absolute/private/target
+python -B -I -S scripts/check_installed_wheel.py \
+  --wheel "$WHEEL" --expected-sha256 "$PIN" --package lurebench --root "$PWD" \
+  --site-packages "$TARGET"
+```
+
+The build gate checks packaged source against the trusted checkout. The
+read-only checker uses only the standard library, with no network access or
+installed package imports. It checks the pin before decoding the wheel, reruns
+wheel integrity checks and compares file sizes and digests only under
+`lurebench/` and `lurebench-<version>.dist-info/`. This includes `METADATA`,
+`WHEEL` and `entry_points.txt`.
+
+Installed `RECORD` must be a regular file but may be rewritten during
+[wheel installation](https://packaging.python.org/en/latest/specifications/binary-distribution-format/).
+Only `INSTALLER`, `REQUESTED`, `direct_url.json` and `uv_cache.json` are ignored
+in `.dist-info`. The report counts matched, missing, changed and unexpected
+entries without listing paths or installed-file hashes. Extra files (including
+`.pyc`) are unexpected; an extra directory counts once without traversal. The
+checker rejects symlinks and special files it encounters.
+
+Exit **0** means `match`; **1** means `drift` or `wheel_pin_mismatch`; **2**
+means invalid input, unsafe layout or failed integrity checks. A match does
+not authenticate origin or verify executables or the whole environment. Check
+[dependency profiles](DEPENDENCY_AUDIT.md#compare-core-and-optional-dependency-profiles-offline)
+separately for names and versions, then run capability tests for behavior.
+
+In CI the smoke test uses the digest recorded earlier by the same locked
+build. This detects local build-to-install drift, not independent approval of
+that build or authentication of its author. For operational use obtain the
+expected digest via a separate approved channel.
+
 ## Maintenance
 
 After reviewing the backend selection, regenerate into a temporary file:

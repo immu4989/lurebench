@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/immu4989/lurebench/spec/label-assignment-v1.schema.json",
+  "title": "LureBench private fraud label assignment",
+  "description": "One reviewer's unredacted messages. Share only this assignment and its optional blank response, never the coordinator or whole directory. Text can reveal the class or link assignments. Separate tokens guarantee neither anonymity nor blinding.",
+  "$comment": "Structural checks only. Independently verify the approved rubric and the SHA-256 pin of the exact assignment bytes. Check token uniqueness and coverage separately; uniqueItems only compares whole rows. Require strict UTF-8 JSON (16 MiB maximum, no duplicate keys, lone surrogates or nonfinite numbers). Schema string lengths count characters, not UTF-8 bytes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "task", "rubric", "records"],
+  "properties": {
+    "schema": {"const": "lurebench-label-assignment-v1"},
+    "task": {"const": "fraud"},
+    "rubric": {
+      "description": "Approved identifier only, never instructions, labels or private IDs. Even an identifier can hint at the class.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "\\S",
+      "not": {"pattern": "[\\u0000-\\u001f\\u007f-\\u009f\\ud800-\\udfff]"}
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10000,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["token", "text"],
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 32,
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "text": {
+            "description": "Exact source text, at most 65536 UTF-8 bytes.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536,
+            "pattern": "\\S",
+            "not": {"pattern": "[\\ud800-\\udfff]"}
+          }
+        }
+      }
+    }
+  }
+}

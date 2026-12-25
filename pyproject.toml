@@ -45,19 +45,19 @@ dependencies = []   # the core harness and heuristic baseline run dependency-fre
 # not transitive requirements embedded in published wheels.
 constraint-dependencies = [
     "httpx2>=2.12.0", "urllib3>=2.8.0", "certifi>=2026.10.19",
-    "filelock>=4.3.0", "setuptools>=84.1.0",
+    "filelock>=4.3.0", "setuptools>=84.1.0", "transformers>=5.25.0",
 ]
 
 [project.optional-dependencies]
-binoculars = ["torch>=2.0", "transformers>=4.38"]
-llamaguard = ["torch>=2.0", "transformers>=4.38", "accelerate>=0.26"]
+binoculars = ["torch>=2.0", "transformers>=5.25.0"]
+llamaguard = ["torch>=2.0", "transformers>=5.25.0", "accelerate>=0.26"]
 openai = ["openai>=1.0"]
 hub = ["huggingface_hub>=0.23"]
 generate = ["anthropic>=0.40"]
 train = ["scikit-learn>=1.6,<1.7", "joblib>=1.3"]
 receipts = ["cryptography>=42"]
 dev = ["pytest>=7", "ruff>=0.15,<0.17", "stix2-validator>=3.2", "jsonschema>=4.23", "cryptography>=42", "build>=1.2"]
-all = ["torch>=2.0", "transformers>=4.38", "accelerate>=0.26", "openai>=1.0", "huggingface_hub>=0.23", "anthropic>=0.40", "scikit-learn>=1.6,<1.7", "joblib>=1.3", "cryptography>=42"]
+all = ["torch>=2.0", "transformers>=5.25.0", "accelerate>=0.26", "openai>=1.0", "huggingface_hub>=0.23", "anthropic>=0.40", "scikit-learn>=1.6,<1.7", "joblib>=1.3", "cryptography>=42"]
 
 [project.scripts]
 lurebench = "lurebench.cli:main"
@@ -90,6 +90,8 @@ packages = ["lurebench"]
 "spec/trial-slice-report-v1.schema.json" = "lurebench/spec/trial-slice-report-v1.schema.json"
 "spec/trial-slice-comparison-v1.schema.json" = "lurebench/spec/trial-slice-comparison-v1.schema.json"
 "spec/trial-review-bundle-v1.schema.json" = "lurebench/spec/trial-review-bundle-v1.schema.json"
+"spec/label-assignment-v1.schema.json" = "lurebench/spec/label-assignment-v1.schema.json"
+"spec/label-response-v1.schema.json" = "lurebench/spec/label-response-v1.schema.json"
 "spec/label-evidence-v1.schema.json" = "lurebench/spec/label-evidence-v1.schema.json"
 "spec/label-rates-v1.schema.json" = "lurebench/spec/label-rates-v1.schema.json"
 "spec/label-review-bundle-v1.schema.json" = "lurebench/spec/label-review-bundle-v1.schema.json"

@@ -1423,6 +1423,45 @@ is established by these checks. Earlier dependency findings remain separate.
 These results apply to the paired local builds. They establish neither origin
 authentication nor reviewer independence, and do not describe a public release.
 
+## Dependency profiles and installed wheel comparison
+
+- The complete checkout tests at the end of the dependency and wheel work
+  passed: **6,893 passed, 54 skipped, 15 warnings**. Both explicit pip and real uv
+  profile checks were enabled. The synthetic CPU forward pass with the locked
+  Transformers 5.25.0 used no downloaded model or upstream detector.
+- From the extracted source distribution **344 focused tests passed on each
+  of Python 3.11, 3.12 and 3.13**. This included real pip inspection of synthetic
+  metadata, the locked profile, wheel corruption cases and CLI checks. All
+  26 changed files matched the archive before this verification record and
+  subsequent reviewer-assignment changes.
+- Hash-pinned builds and artifact gates passed. Independent installed checks
+  matched 340 expected files against the local build digest, rejected a wrong
+  digest before accessing the installation and detected an earlier build
+  with the same version. The installed dependency-free panel check passed
+  outside the checkout. Local build records are not independent approvals.
+- The retained 49-alert comparison and all eleven tested selections replayed.
+  Separate runtime and build audits replayed against source. The runtime
+  audit still reports **Accelerate**; see the [dependency review](DEPENDENCY_SECURITY.md)
+  for scope, installation drift and the limitations of these measurements.
+
+No GitHub alert was dismissed, no hosted CI result is inferred from local checks,
+and no release, public evidence archive or production deployment was made.
+
+## Separate private reviewer assignments — 25 December 2026
+
+- Full checkout suite with explicit installer and profile checks: **6,954
+  passed, 54 skipped, 15 warnings**. The maximum-cohort test round-tripped
+  10,000 records with multibyte identifiers.
+- The hash-pinned build passed. All 39 changed files matched the source
+  distribution before this entry; 63 focused tests passed from that archive.
+  All 343 checked installed files matched the wheel. The installed panel
+  check passed without optional model dependencies.
+- Two terminal sessions reviewed five synthetic library notices, including
+  a save and resume. Merge and replay preserved one fraud agreement, two
+  disagreements, one uncertain case and one unfinished case. Replay also
+  matched with the installed producer. These scripted choices test accounting,
+  not reviewer independence, identity or classifier quality.
+
 ## Remaining external work
 
 Independent external pilot validation and coordinated producer/consumer release

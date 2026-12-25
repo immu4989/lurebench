@@ -4,6 +4,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from packaging.requirements import Requirement
 from packaging.version import Version
 
 ROOT = Path(__file__).parents[1]
@@ -28,8 +29,6 @@ def test_pip_policy_is_required_before_ci_and_release_packaging():
 
 
 def test_packaged_pip_constraints_match_reviewed_uv_security_floors():
-    from packaging.requirements import Requirement
-
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())
     package = project["project"]["name"]
     source = ROOT / package / "security-constraints.txt"
@@ -52,7 +51,7 @@ def test_packaged_pip_constraints_match_reviewed_uv_security_floors():
 
 @pytest.mark.parametrize(("name", "minimum"), [
     ("httpx2", "2.12.0"), ("urllib3", "2.8.0"), ("certifi", "2026.10.19"),
-    ("filelock", "4.3.0"), ("setuptools", "84.1.0"),
+    ("filelock", "4.3.0"), ("setuptools", "84.1.0"), ("transformers", "5.25.0"),
 ])
 def test_optional_dependency_security_floor_and_lock_agree(name, minimum):
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())
@@ -63,6 +62,18 @@ def test_optional_dependency_security_floor_and_lock_agree(name, minimum):
     assert clients
     assert all(Version(item["version"]) >= Version(minimum) for item in clients)
     assert project["project"]["dependencies"] == []
+
+
+def test_transformers_floor_in_wheel_extras():
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    expected = Requirement("transformers>=5.25.0")
+    declaring_extras = set()
+    for extra, dependencies in project["optional-dependencies"].items():
+        for requirement in map(Requirement, dependencies):
+            if requirement.name.lower() == expected.name:
+                assert requirement == expected, extra
+                declaring_extras.add(extra)
+    assert declaring_extras == {"binoculars", "llamaguard", "all"}
 
 
 def test_supported_python_baseline_and_ci_agree():

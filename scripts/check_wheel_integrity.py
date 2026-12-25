@@ -18,6 +18,7 @@ import stat
 import tomllib
 import zlib
 from email import policy
+from email.message import Message
 from email.parser import BytesParser
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile
@@ -51,13 +52,35 @@ def _path(name: str) -> None:
         raise ValueError("transient, startup-hook or native-code wheel member")
 
 
-def _headers(raw: bytes, expected: dict[str, str]) -> None:
+def _headers(raw: bytes, expected: dict[str, str]) -> Message:
     message = BytesParser(policy=policy.compat32).parsebytes(raw)
     if message.defects:
         raise ValueError("malformed wheel metadata")
     for key, value in expected.items():
         if message.get_all(key, []) != [value]:
             raise ValueError("wheel metadata does not match expected " + key)
+    return message
+
+
+def _transformers_extras(metadata: Message) -> None:
+    # The isolated (-I -S) gate checks Hatchling's simple extra markers, not arbitrary PEP 508.
+    required = {"binoculars", "llamaguard", "all"}
+    if not required.issubset(metadata.get_all("Provides-Extra", [])):
+        raise ValueError("wheel does not declare all transformers extras")
+    for value in metadata.get_all("Requires-Dist", []):
+        requirement = str(value).strip()
+        name = re.match(r"[\w.-]+", requirement)
+        if not name or name[0].lower() != "transformers":
+            continue
+        match = re.fullmatch(
+            r"""\s*>=\s*5\.25\.0\s*;\s*extra\s*==\s*(['"])(\w+)\1""",
+            requirement[name.end() :],
+        )
+        if not match or match[2] not in required:
+            raise ValueError("unexpected transformers requirement in wheel")
+        required.remove(match[2])
+    if required:
+        raise ValueError("wheel lacks a required transformers dependency")
 
 
 def _entry_points(raw: bytes, project: dict) -> None:
@@ -80,7 +103,17 @@ def _entry_points(raw: bytes, project: dict) -> None:
         raise ValueError("wheel entry points differ from project")
 
 
+class WheelPinMismatch(ValueError):
+    """The archive is not the one authorized for this comparison."""
+
+
 def verify(wheel: Path, root: Path, package: str) -> dict:
+    report, _ = verified_members(wheel, root, package)
+    return report
+
+
+def verified_members(wheel: Path, root: Path, package: str, *, expected_sha256=None):
+    """Return member evidence from the very same bytes validated by the gate."""
     if package not in {"lurebench", "lurescope"}:
         raise ValueError("unsupported project")
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
@@ -94,12 +127,20 @@ def verify(wheel: Path, root: Path, package: str) -> dict:
     prefix = f"{package}-{version}"
     if wheel.name != prefix + "-py3-none-any.whl":
         raise ValueError("wheel filename does not match project/profile")
-    if not stat.S_ISREG(wheel.stat().st_mode):
+    if not stat.S_ISREG(wheel.lstat().st_mode):
         raise ValueError("wheel must be a regular file")
     with wheel.open("rb") as stream:
         raw = stream.read(MAX_ARCHIVE_BYTES + 1)
     if len(raw) > MAX_ARCHIVE_BYTES:
         raise ValueError("wheel exceeds archive byte limit")
+    digest_hex = hashlib.sha256(raw).hexdigest()
+    if expected_sha256 is not None:
+        if not isinstance(expected_sha256, str) or not re.fullmatch(
+            r"[0-9a-f]{64}", expected_sha256
+        ):
+            raise ValueError("expected a lowercase wheel SHA-256")
+        if digest_hex != expected_sha256:
+            raise WheelPinMismatch("wheel does not match the supplied pin")
     info_root = prefix + ".dist-info/"
     record = info_root + "RECORD"
     expected_info = {
@@ -171,7 +212,7 @@ def verify(wheel: Path, root: Path, package: str) -> dict:
     required = {info_root + n for n in ("METADATA", "WHEEL", "RECORD", "entry_points.txt")}
     if not required <= metadata.keys():
         raise ValueError("wheel lacks required metadata")
-    _headers(
+    headers = _headers(
         metadata[info_root + "METADATA"],
         {
             "Name": package,
@@ -179,6 +220,8 @@ def verify(wheel: Path, root: Path, package: str) -> dict:
             "Requires-Python": project["requires-python"],
         },
     )
+    if package == "lurebench":
+        _transformers_extras(headers)
     _headers(
         metadata[info_root + "WHEEL"],
         {
@@ -212,12 +255,12 @@ def verify(wheel: Path, root: Path, package: str) -> dict:
         "format": "lure-wheel-integrity-v1",
         "package": package,
         "version": version,
-        "wheel_sha256": hashlib.sha256(raw).hexdigest(),
+        "wheel_sha256": digest_hex,
         "members": len(digests),
         "expanded_bytes": total,
         "profile": "unsigned-py3-none-any-sha256",
         "authenticated": False,
-    }
+    }, {name: (sizes[name], value) for name, value in digests.items() if name != record}
 
 
 def main(argv=None) -> int:

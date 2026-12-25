@@ -37,6 +37,10 @@ jobs:
             python -I -c 'import sys; print(sys.executable)')"
           LURE_PIP_PYTHON="$policy_python" "$policy_python" -I -m pytest -q \
             tests/test_dependency_security.py tests/test_pip_security_constraints.py
+          profile_uv="$(command -v uv)"
+          [[ "$profile_uv" == /* && -x "$profile_uv" ]]
+          LURE_PROFILE_UV="$profile_uv" LURE_PROFILE_PIP="$policy_python" \
+            "$policy_python" -I -m pytest -q tests/test_dependency_profile_uv.py
       - name: Lint
         run: uv run --frozen ruff check lurebench tests scripts
       - name: Tests
@@ -99,7 +103,15 @@ jobs:
         if: matrix.python-version == '3.12'
         run: |
           mandate_smoke_root="$(mktemp -d)"
-          uv pip install --offline --no-deps --target "$mandate_smoke_root/installed" dist/*.whl
+          wheels=(dist/*.whl)
+          [[ ${#wheels[@]} == 1 && -f "${wheels[0]}" ]]
+          wheel_pin="$(jq -er --arg filename "${wheels[0]##*/}" '
+            select(.format == "lure-locked-build-v1" and .status == "complete" and .package == "lurebench")
+            | .artifacts[$filename].sha256' "$RUNNER_TEMP/locked-build/build-record.json")"
+          uv pip install --offline --no-deps --target "$mandate_smoke_root/installed" "${wheels[0]}"
+          "$GITHUB_WORKSPACE/.venv/bin/python" -B -I -S scripts/check_installed_wheel.py \
+            --wheel "${wheels[0]}" --expected-sha256 "$wheel_pin" --package lurebench \
+            --root "$GITHUB_WORKSPACE" --site-packages "$mandate_smoke_root/installed"
           cd "$mandate_smoke_root"
           "$GITHUB_WORKSPACE/.venv/bin/python" \
             "$GITHUB_WORKSPACE/scripts/check_installed_mandate.py" \

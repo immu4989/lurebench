@@ -88,6 +88,162 @@ snapshot, matching checkout revision and trusted reviewer scripts; run the
 separate fresh runtime/build audit before a release. This workflow neither
 merges a fix nor dismisses an alert.
 
+## Compare core and optional dependency profiles offline
+
+Which retained alerts match versions selected on this host? Run the check
+for LureBench's standard-library core, then add the `llamaguard` extra.
+Use the **same** private `$alert_review_dir/alerts.json` from the
+[lock review above](#compare-retained-github-alerts-with-a-proposed-lock).
+Keep reviewing the universal lock separately with `scripts/reconcile_dependabot.py`.
+A profile can select no affected versions while the lock still contains them.
+
+Use a trusted checkout, reviewer scripts and filesystem paths, with stable
+inputs and an isolated Python 3.11+ environment containing `packaging==26.3`.
+Replace the example path with the **absolute path** to an independently
+approved uv 0.12.3 executable. The checker runs that binary for
+`uv export --locked --offline` in a private temporary copy. Neither isolation
+nor a version string authenticates the executable. No network access, package
+installation or model downloads are needed.
+
+From the repository root, use a new `--out` file per profile. Omit `--extra`
+for core only. To combine declared optional extras, repeat `--extra NAME` once
+per name; duplicates are invalid and dependency groups are excluded. The
+supported projects have static metadata, public PyPI pins, no self-referencing
+extras and no uv project options beyond constraints. Run each command separately
+and check its exit status.
+
+```sh
+approved_uv=/absolute/path/to/approved/uv
+python -B -I scripts/check_dependency_profile.py --root . \
+  --repository immu4989/lurebench --alerts "$alert_review_dir/alerts.json" \
+  --uv "$approved_uv" --out "$alert_review_dir/profile-core.json"
+python -B -I scripts/check_dependency_profile.py --root . \
+  --repository immu4989/lurebench --alerts "$alert_review_dir/alerts.json" \
+  --uv "$approved_uv" --extra llamaguard --out "$alert_review_dir/profile-llamaguard.json"
+```
+
+Compare `inventory.selected_packages` and match `alerts` by `alert_number`.
+For each `package`, the row gives its `selected_version` (or JSON `null`) and
+`status`: `affected` means the selected version falls in the reported range;
+`outside_reported_range` means it does not. `not_selected` means the package
+is absent from this profile, **not** that the alert is fixed. A
+`not_evaluated` row needs manual review, for example for an unsupported range.
+
+`lock_comparison` retains the complete `reconcile_dependabot.reconcile` result,
+including **all lock findings even for unselected packages**. Look up the same
+alert number in `lock_comparison.alerts` for affected versions and review reasons.
+
+The `lure-dependency-profile-v1` report records `schema`, `repository`, overall
+`status`, sorted `extras`, `exporter` and `limitations`. Its `inventory` uses the keys from
+`scripts/check_audit_coverage.py`: `format`, `parser`, `requirements_sha256`,
+`environment`, `selected_packages` (canonical names and versions),
+`selected_count` and `excluded_marker_lines`. A genuinely dependency-free core
+or one with only marker-inactive requirements can select zero packages.
+This is distinct from an empty **alert snapshot**.
+`counts` includes `supplied_alerts` and one count per profile row status.
+
+| Exit | Profile status | Meaning |
+|---|---|---|
+| 0 | `no_reported_profile_matches` | All supplied alerts were evaluated; none matches a selected version |
+| 1 | `affected` | Evaluation is complete and at least one selected version matches |
+| 2 | `incomplete` or error | An empty snapshot or any `not_evaluated` row takes precedence, even when other rows are `affected`. Keep those findings for review |
+
+### Verify a retained profile offline
+
+Use `--verify` instead of `--out` to repeat the export and compare the report
+exactly. Reuse the same repository, byte-for-byte `pyproject.toml`, `uv.lock`
+and alert snapshot, reviewer scripts, tools, host marker environment and extras.
+Unlike [audit bundle replay](#offline-reviewer-replay), this uses the running
+host's markers. A matching replay returns the profile's exit code, including
+1 for a verified finding.
+
+```sh
+python -B -I scripts/check_dependency_profile.py --root . \
+  --repository immu4989/lurebench --alerts "$alert_review_dir/alerts.json" \
+  --uv "$approved_uv" --verify "$alert_review_dir/profile-core.json"
+python -B -I scripts/check_dependency_profile.py --root . \
+  --repository immu4989/lurebench --alerts "$alert_review_dir/alerts.json" \
+  --uv "$approved_uv" --extra llamaguard --verify "$alert_review_dir/profile-llamaguard.json"
+```
+
+Invalid inputs or extras, tool or locked export failures, changed inputs and
+replay mismatches also exit 2. Check the inputs and approved tools before
+retrying; never treat a missing or mismatched report as a pass.
+
+Keep both reports private and out of version control. In addition to alert
+details, `inventory.environment` exposes machine metadata such as Python,
+OS release and architecture. Review before sharing. Exact replay checks
+consistency, not provenance: neither hashes nor replay attest to the issuer,
+execution, snapshot completeness or freshness. This is not an advisory audit,
+proof of installed versions or reachability, or authorization to dismiss an
+alert or deploy. Keep the separate runtime and build audits.
+
+### Compare a retained installation offline
+
+Collect an unfiltered [pip inspect](https://pip.pypa.io/en/stable/cli/pip_inspect/)
+[report (format version `"1"`)](https://pip.pypa.io/en/stable/reference/inspect-report/)
+separately, using the approved, trusted interpreter and pip of the target virtual
+environment. Its complete marker environment must match the reviewer's. Use a
+new file in the private review directory and check that collection succeeds:
+
+```sh
+/absolute/path/to/target/bin/python -B -I -m pip inspect > "$alert_review_dir/inspect.json"
+```
+
+If the target deliberately has no pip, use a separate approved reviewer with
+the same interpreter build and marker environment. For an isolated environment
+with a single distribution directory, point `pip inspect --path` at that
+directory. Repeat `--path` for every relevant directory. Do not filter individual
+packages. The reviewer's environment is recorded, not independently measured
+from the supplied paths. Check the target and the paths separately: an omitted
+directory or a different interpreter can invalidate the comparison.
+
+Keep the snapshot and comparison private and out of version control. The raw
+JSON can contain paths, direct URLs and package descriptions. The checker
+reads only retained data from the target; it never invokes pip, runs target
+code or installs packages. From the reviewer environment, repeat the intended
+`--extra NAME` flags on both commands (core shown):
+
+```sh
+python -B -I scripts/check_dependency_profile.py --root . \
+  --repository immu4989/lurebench --alerts "$alert_review_dir/alerts.json" \
+  --uv "$approved_uv" --inspect "$alert_review_dir/inspect.json" \
+  --out "$alert_review_dir/installed-core.json"
+python -B -I scripts/check_dependency_profile.py --root . \
+  --repository immu4989/lurebench --alerts "$alert_review_dir/alerts.json" \
+  --uv "$approved_uv" --inspect "$alert_review_dir/inspect.json" \
+  --verify "$alert_review_dir/installed-core.json"
+```
+
+Both commands freshly export the profile offline. The `lure-installed-profile-v1`
+report embeds that profile and records `inspect_sha256`; retain the exact input
+bytes for replay. The installed inventory must match the selected packages
+**plus the root project's declared name and version**, even for a dependency-free
+core. Unselected bootstrap tools such as pip or setuptools count as unexpected.
+Any editable install (including the root) or direct URL for a non-root package
+requires source review, even if versions match. A non-editable root installed
+from a local wheel is allowed; this does **not** authenticate that wheel.
+The checker compares normalized names and PEP 440 versions, rejects duplicate
+names after normalization, and requires separate review for pre-release,
+development or local version labels. Input and report limits are 16 MiB and
+the supported inspection contains at most 10,000 installed distributions.
+The result records only URL presence and editable flags, not URL contents,
+metadata paths or package descriptions. Package names can still be sensitive.
+
+Read the first applicable row below. Exact replay returns the same exit code.
+Check `alerts` for installed versions in reported ranges even when drift or
+incomplete evaluation takes precedence.
+
+| Exit | Status | Meaning |
+|---|---|---|
+| 2 | `incomplete` or error | Incomplete profile, any `not_evaluated` alert, invalid input, marker mismatch, export failure or replay mismatch |
+| 1 | `drift` | Any `missing`, `unexpected`, `version_mismatch` or `source_review` count is nonzero |
+| 1 | `affected` | Inventory matches but an installed version matches a supplied alert |
+| 0 | `matches_profile` | Exact match, no source review required and no supplied alert matches |
+
+This comparison does not establish artifact authenticity, runtime reachability,
+complete coverage, installation security, model quality or deployment approval.
+
 ## Run from a trusted checkout
 
 Use Python 3.11+ and reviewed uv (CI pins 0.12.3). Choose a **new** directory whose

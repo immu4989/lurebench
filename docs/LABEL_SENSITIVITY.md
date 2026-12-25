@@ -42,8 +42,10 @@ lurescope inspect-label-sensitivity private-label-demo/label-sensitivity.json
 
 Expect a correct-count interval of `[-2, 2]`, direction `unresolved`, and status
 `reported_unverified`. The inspector checks arithmetic, not the source files.
-The nine-check producer compatibility profile and nine-file operational review
-bundle are separate, unchanged contracts; neither automatically covers this format.
+LureScope's unreleased 13-check producer profile includes synthetic sensitivity
+and private replay probes. To verify your own report, use the
+[eight-file label review bundle](LABEL_REVIEW_BUNDLE.md); the nine-file
+operational-group bundle covers a different format.
 
 ## Research motivation, not an inferential implementation
 
@@ -104,6 +106,11 @@ logging: the comparison command prints the full private report as well as
 saving it.
 
 ## Prepare and complete the evidence
+
+For separate review, use [private assignments](LABEL_ASSIGNMENTS.md) to
+collect the two responses and merge them into the evidence format below.
+The single template in this section is for coordinator use. Do not send it
+to both reviewers if they should remain unaware of one another's answers.
 
 ```sh
 lurebench prepare-label-evidence \

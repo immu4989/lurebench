@@ -1,5 +1,54 @@
 # Dependency security review
 
+## Selected installation profiles and Transformers update — 25 December 2026
+
+For standard-library evaluation, install the core package only. For a training
+job with receipts, select `train,receipts` instead of `all`. In a fresh
+environment these selections avoid the optional Accelerate stack. This is **not**
+a reason to dismiss a lock alert or to trust an existing environment.
+Use the [offline profile check](DEPENDENCY_AUDIT.md#compare-core-and-optional-dependency-profiles-offline)
+with the intended extras and interpreter before approving a deployment.
+
+The [Transformers advisory](https://github.com/advisories/GHSA-p9cj-vqc4-6qf6)
+concerns enforcement of the pinned model by upstream serving endpoints; it
+does not establish that a LureBench evaluation exposes those endpoints.
+The reviewed lock now selects [5.25.0](https://github.com/huggingface/transformers/releases/tag/v5.25.0)
+instead of 5.15.0. The `binoculars`, `llamaguard` and `all` extras, uv
+constraints and explicit pip constraints all require at least 5.25.0. The
+resolver also updated huggingface-hub, hf-xet and tokenizers, and added kernels
+and tomlkit. Rebuild and verify isolated environments; changing a checkout does
+not update installed packages or a public release.
+
+An authorized read-only snapshot contained 49 open default-branch alerts.
+Two matched the previous local lock. After the update, 48 were outside their
+reported ranges, including the critical alert. **Accelerate 1.14.0 still
+matched** [GHSA-4j2p-28q2-5m79](https://github.com/advisories/GHSA-4j2p-28q2-5m79);
+no patch was listed. The retained snapshot and reports were not committed.
+
+| Local selection, macOS ARM, Python 3.13 | Selected packages | Matches in supplied snapshot |
+|---|---:|---|
+| Core | 0 | None |
+| `train,receipts` | 8 | None |
+| `binoculars` | 36 | None |
+| `llamaguard` | 38 | Accelerate |
+| `all` | 58 | Accelerate |
+
+The independent all-extras runtime advisory audit checked 91 selected packages
+and returned one finding (Accelerate); the separate six-package build inventory
+returned none. Both retained reports replayed against the checkout. A CPU-only
+in-memory synthetic forward pass with Transformers 5.25.0 and Torch 2.13.0
+succeeded without external weights, and the Hub call signatures accepted the
+arguments used here. This did not test real model loading, upstream model
+quality, the separate Binoculars implementation or credentialed Hub operations.
+The upstream-loading restrictions below remain necessary.
+
+In a separate, temporary environment the built wheel and its `binoculars`
+dependency selection matched all 37 observed names and versions. Comparing
+the same retained metadata with the core profile instead identified all 36
+dependencies as unexpected. This checks [installation drift](DEPENDENCY_AUDIT.md#compare-a-retained-installation-offline),
+not what any operator has installed. The separate upstream Binoculars
+implementation was not installed or evaluated.
+
 ## Accelerate upstream position — 12 December 2026
 
 The [maintainer's 13 November response](https://github.com/huggingface/accelerate/issues/4525)

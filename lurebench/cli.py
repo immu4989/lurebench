@@ -335,6 +335,61 @@ def _cmd_label_rates(args: argparse.Namespace) -> int:
         return 2
 
 
+def _label_assignment_receipt(result: dict, operation: str) -> dict:
+    """Project only bounded counts and digests, never private rows or free text."""
+    from .label_evidence import JUDGMENTS
+    from .predictions import MAX_RECORDS
+    from .receipts import _digest, _integer
+
+    records = _integer(result["records"], "records", minimum=1, maximum=MAX_RECORDS)
+    receipt = {"records": records}
+    if operation == "prepare":
+        digests = ("coordinator_sha256", "first_sha256", "second_sha256")
+    else:
+        digests = ("evidence_sha256", "first_response_sha256", "second_response_sha256")
+        match = result["matches_replay"]
+        if match is not True and not (operation == "verify" and match is False):
+            raise ValueError("invalid response replay result")
+        coverage = result["coverage"]
+        counts = ("records", "agreed_benign", "agreed_fraud", "disagreed", "uncertain", "unreviewed")
+        pairs = (f"{a}/{b}" for a in JUDGMENTS for b in JUDGMENTS)
+        receipt["coverage"] = {
+            **{key: _integer(coverage[key], key, maximum=records) for key in counts},
+            "pairs": {key: _integer(coverage["pairs"][key], key, maximum=records) for key in pairs},
+        }
+        receipt["matches_replay"] = match
+    receipt.update({key: _digest(result[key], key) for key in digests})
+    return receipt
+
+
+def _cmd_label_assignments(args: argparse.Namespace) -> int:
+    operation = args.assignment_operation
+    try:
+        from . import label_assignments
+
+        if operation == "prepare":
+            result = label_assignments.prepare_label_assignments(
+                Path(args.dataset), Path(args.out), reviewers=args.reviewers, rubric=args.rubric,
+                include_private_source=args.include_private_source,
+            )
+        else:
+            verify = operation == "verify"
+            reconcile = (label_assignments.verify_label_responses if verify
+                         else label_assignments.merge_label_responses)
+            result = reconcile(
+                Path(args.dataset), Path(args.coordinator), Path(args.first), Path(args.second),
+                Path(args.evidence if verify else args.out),
+                expected_coordinator_sha256=args.expected_coordinator_sha256,
+            )
+        receipt = _label_assignment_receipt(result, operation)
+        print(json.dumps(receipt, indent=2, allow_nan=False))
+        return 1 if receipt.get("matches_replay") is False else 0
+    except Exception:  # Paths, source text and reviewer details must stay private.
+        warning = "; a partial private directory may remain" if operation == "prepare" else ""
+        print(f"! private label {operation} rejected; no uploads or model calls{warning}", file=sys.stderr)
+        return 2
+
+
 def _cmd_label_review(args: argparse.Namespace) -> int:
     from .label_review import export_label_review, verify_label_review
     from .label_sensitivity import SOURCE_NAMES
@@ -3030,11 +3085,16 @@ class _SingleReviewValue(argparse.Action):
     def __call__(self, parser, namespace, values, option_string=None):
         if getattr(namespace, self.dest, None) is not None:
             parser.error("duplicate private review argument")
-        setattr(namespace, self.dest, values)
+        setattr(namespace, self.dest, True if self.nargs == 0 else values)
 
 
 class _CommandParser(argparse.ArgumentParser):
+    def _assignment_error(self):
+        self.exit(2, "lurebench: invalid private label assignment or response arguments; see --help\n")
+
     def error(self, message):
+        if self.get_default("func") is _cmd_label_assignments:
+            self._assignment_error()
         if self.get_default("func") is _cmd_label_review:
             message = "invalid private label review arguments; see --help"
         super().error(message)
@@ -3043,6 +3103,9 @@ class _CommandParser(argparse.ArgumentParser):
         parsed, extras = super().parse_known_args(args, namespace)
         # Otherwise argparse forwards unknown options and values to the parent,
         # which echoes them verbatim even if the subcommand redacts its errors.
+        if getattr(parsed, "func", None) is _cmd_label_assignments:
+            if extras or (parsed.assignment_operation == "prepare" and len(parsed.reviewers) != 2):
+                self._assignment_error()
         if extras and getattr(parsed, "func", None) is _cmd_label_review:
             self.error("unexpected private label review arguments")
         return parsed, extras
@@ -3250,6 +3313,39 @@ def build_parser() -> argparse.ArgumentParser:
         p_labels.add_argument(f"--{field}", required=True)
     p_labels.add_argument("--reviewer", dest="reviewers", action="append", required=True)
     p_labels.set_defaults(func=_cmd_label_sensitivity, label_operation="prepare")
+
+    p_assign = sub.add_parser(
+        "prepare-label-assignments", allow_abbrev=False,
+        help="prepare two private fraud review assignments offline",
+        description="Keep the coordinator and directory private. Give each reviewer only their "
+                    "assignment and optional blank response. Protect the expected digest and rubric "
+                    "separately. Tokens do not anonymize messages or prove independent review.",
+    )
+    p_assign.add_argument("--dataset", required=True, action=_SingleReviewValue)
+    p_assign.add_argument("--reviewer", dest="reviewers", action="append", required=True,
+                          metavar="NAME", help="supply twice, in first then second reviewer order")
+    p_assign.add_argument("--rubric", required=True, action=_SingleReviewValue,
+                          help="approved neutral identifier, not instructions, labels or private IDs")
+    p_assign.add_argument("--out", required=True, action=_SingleReviewValue, help="new private directory")
+    p_assign.add_argument("--include-private-source", required=True, action=_SingleReviewValue,
+                          nargs=0, help="acknowledge inclusion of raw text, even for synthetic data")
+    p_assign.set_defaults(func=_cmd_label_assignments, assignment_operation="prepare")
+    for operation in ("merge", "verify"):
+        p_response = sub.add_parser(
+            f"{operation}-label-responses", allow_abbrev=False,
+            help=f"{operation} private label evidence from two responses offline",
+            description="Keep originals read-only. Supply separately saved response files in "
+                        "declared reviewer order, not assignments.",
+        )
+        for name in ("dataset", "coordinator", "first", "second"):
+            p_response.add_argument(f"--{name}", required=True, action=_SingleReviewValue,
+                                    metavar="RESPONSE" if name in ("first", "second") else "PATH")
+        p_response.add_argument("--expected-coordinator-sha256", required=True, action=_SingleReviewValue,
+                                metavar="PIN", help="separately protected coordinator digest")
+        p_response.add_argument("--evidence" if operation == "verify" else "--out",
+                                required=True, action=_SingleReviewValue, metavar="PATH")
+        p_response.set_defaults(func=_cmd_label_assignments, assignment_operation=operation)
+
     for operation in ("compare", "verify"):
         p_sensitivity = sub.add_parser(f"{operation}-label-sensitivity",
                                        help="audit finite reference-label sensitivity without relabeling")

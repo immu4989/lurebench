@@ -32,6 +32,48 @@ class ForbidOptionalImports(importlib.abc.MetaPathFinder):
         return None
 
 
+def _check_private_assignments(command, work, dataset, evidence_path, root):
+    directory = work / "assignments"
+    receipt = command([
+        "prepare-label-assignments", "--dataset", str(dataset),
+        "--reviewer", "synthetic-reviewer-a", "--reviewer", "synthetic-reviewer-b",
+        "--rubric", "synthetic-installed-check", "--out", str(directory),
+        "--include-private-source",
+    ], 0)
+    for kind in ("assignment", "response"):
+        schema = root / f"lurebench/spec/label-{kind}-v1.schema.json"
+        if json.loads(schema.read_bytes())["properties"]["schema"] != {
+            "const": f"lurebench-label-{kind}-v1",
+        }:
+            raise ValueError("installed label workflow schema missing")
+    seen = set()
+    for slot in ("first", "second"):
+        raw = (directory / f"{slot}.json").read_bytes()
+        packet = json.loads(raw)
+        if (set(packet) != {"schema", "task", "rubric", "records"}
+                or hashlib.sha256(raw).hexdigest() != receipt[f"{slot}_sha256"]):
+            raise ValueError("incorrect installed assignment receipt or fields")
+        for row in packet["records"]:
+            if set(row) != {"token", "text"} or row["token"] in seen:
+                raise ValueError("unexpected assignment field or reused token")
+            seen.add(row["token"])
+    if len(seen) != 4:
+        raise ValueError("incomplete installed assignment coverage")
+    common = [
+        "--dataset", str(dataset), "--coordinator", str(directory / "coordinator.json"),
+        "--expected-coordinator-sha256", receipt["coordinator_sha256"],
+        "--first", str(directory / "first-response.json"),
+        "--second", str(directory / "second-response.json"),
+    ]
+    merged = work / "reconstructed-unreviewed.json"
+    result = command(["merge-label-responses", *common, "--out", str(merged)], 0)
+    if result["coverage"]["unreviewed"] != 2 or merged.read_bytes() != evidence_path.read_bytes():
+        raise ValueError("blank assignment responses changed existing evidence semantics")
+    checked = command(["verify-label-responses", *common, "--evidence", str(merged)], 0)
+    if not checked["matches_replay"]:
+        raise ValueError("installed assignment evidence did not replay")
+
+
 def _check_relocated_label_review(command, bundle: Path, kind: str, receipt: dict) -> None:
     def snapshot():
         return {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in bundle.iterdir()}
@@ -850,6 +892,7 @@ def check(root: Path) -> None:
                             "--rubric", "synthetic-installed-check", "--out", str(evidence_path)], 0)
         if prepared["status"] != "unreviewed" or prepared["records"] != 2:
             raise ValueError("installed label preparation inferred reference judgments")
+        _check_private_assignments(command, work, dataset, evidence_path, root)
         label_args = [*compare_args, "--evidence", str(evidence_path)]
         label_path = work / "label-sensitivity.json"
         sensitivity = command(["compare-label-sensitivity", *label_args, "--out", str(label_path)], 0)
