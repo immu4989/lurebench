@@ -1,5 +1,8 @@
 # Releasing LureBench
 
+Before a coordinated release, [rehearse the LureScope handoff](CANDIDATE_PAIR.md)
+on reviewed candidate wheels. The pair check does not publish either package.
+
 Releases are built only from immutable `vMAJOR.MINOR.PATCH` tags whose commit is
 reachable from protected `main`. The release workflow verifies `pyproject.toml`,
 `lurebench.__version__`, `CITATION.cff`, the README badge, and the changelog before

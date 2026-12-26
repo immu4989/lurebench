@@ -30,6 +30,8 @@ Do not substitute cases, redraw, stop when results look good, or select from
 the cases people happened to review. A cluster, stratified, convenience or
 rolling sample requires another analysis. Repeated audits do not automatically
 give simultaneous confidence across time or groups.
+For multiple disjoint queues with a separately randomized fixed sample in
+each, see [simultaneous multi-site limits](AUDIT_FAMILY.md).
 
 For a Shadow Inbox run, the paired LureScope source branch provides
 `lurescope audit-unrouted` to bind the frame, replay the sample and account for

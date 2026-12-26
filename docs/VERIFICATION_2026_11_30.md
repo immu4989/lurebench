@@ -1486,6 +1486,82 @@ These are software checks on synthetic counts, not evidence that a particular
 operational frame, randomization or review process is valid. The new API is
 not present in the public 0.11.0 producer.
 
+## Simultaneous audits and review allocation — 25–26 December 2026
+
+- The [family audit](AUDIT_FAMILY.md) checkout passed 7,220 tests and 51
+  subtests. After adding [workload allocation](AUDIT_ALLOCATION.md) the full
+  run passed **7,273 tests and 72 subtests**, with 54 skips and 15 warnings.
+  Installer and profile checks were enabled. Extracted source tests for
+  finite audits, simultaneous limits, allocation and documentation passed
+  on Python 3.11, 3.12 and 3.13 (321 tests and 72 subtests on each).
+- Exact small-frame checks included dependent draws across sites. Enumerating
+  3,600 allowed sample vectors for the 100/900 two-office example confirmed
+  the 84-review optimum at reserve zero and 129 at reserve one. At reserve
+  two, none of 3,471 admissible vectors met the target. These are conditional
+  projections, not observed workload reductions or operational guarantees.
+- Hash-pinned builds and installed smoke checks passed. Before this entry,
+  21 changed files matched the final source archive, and all 346 installed
+  files checked against the producer wheel matched. The [pair rehearsal](CANDIDATE_PAIR.md)
+  correctly distinguished the reviewed local candidate from the locked
+  public wheel even though both carried version 0.11.0. No release occurred.
+
+## Referral bounds with partial adjudication — 26 December 2026
+
+- After [routing bounds](ROUTING_BOUNDS.md), the full local run passed
+  **7,325 tests and 105 subtests**, with 54 skips and 15 warnings. The
+  focused extracted-source run passed 373 tests and 105 subtests.
+- Exhaustive small-frame tests checked count and rate endpoints across
+  2,600 configurations, including absent classes. Separate checks through
+  non-referral population six enumerated samples and incomplete decisions
+  to test joint coverage under accurate final labels.
+- Before this entry, all 27 changed files matched the source distribution.
+  The pinned build passed; the installed CLI checks passed and 347 files
+  matched the wheel. This tests conditional arithmetic, not ascertainment
+  of fraud or the real-world impact of a referral.
+
+## Offline worksheet cross-check
+
+- At the referral worksheet checkpoint the full producer run passed
+  7,327 tests and 105 subtests with 54 skips and 15 warnings. An independent
+  integer calculation checked the 900-case sample example, the distinction
+  between unresolved and confirmed, and false positive denominators.
+- Before this entry, 28 changed files matched the source archive and 347
+  installed files matched the wheel. Extracted-source checks passed 375
+  tests and 105 subtests. The candidate pair passed the compatibility probe
+  on Python 3.11–3.13, but the public-wheel lock still differed as expected.
+
+## Paired referral changes
+
+- The [paired comparison](REFERRAL_SHIFT.md) was checked by subset
+  enumeration, including missingness and dependent samples. The CLI example
+  produced 2–82 additional fraud referrals and zero net volume change for
+  synthetic counts; this is not an observed improvement in a detector.
+- Before this entry all 32 changed files matched the source distribution,
+  348 installed files matched the wheel and the installed checks passed.
+  The extracted run passed 492 tests and 105 subtests.
+
+## Paired review planning
+
+- The [width planner](REFERRAL_SHIFT.md) matched the existing integer
+  upper limit at 80,850 endpoints for nonempty samples through population
+  44 at five confidence levels. Under the four-tail design at 95%, the
+  worst width for 69 changed cases and no missing reviews rises from 14
+  at quota 43 to 15 at quota 44. The search does not assume monotonicity.
+- At this checkpoint 7,493 tests and 123 subtests passed with 54 skips
+  and 15 warnings. The extracted source passed 541 tests and 123 subtests.
+  Before this entry all 37 changed files matched the archive and 350
+  installed files matched the wheel. The installed smoke passed.
+
+## Searchable command guide
+
+- At the first guide checkpoint 7,540 tests and 128 subtests passed with
+  54 skips and 15 warnings. After expanding searches, the pinned archive
+  included all 41 local changes at build time, 352 installed files matched
+  the wheel and the installed checks passed. Extracted sources passed 588
+  focused tests and 128 subtests.
+- The index covers all 148 current top-level commands from parser
+  registration. This tests discovery, not the behavior of every command.
+
 ## Remaining external work
 
 Independent external pilot validation and coordinated producer/consumer release

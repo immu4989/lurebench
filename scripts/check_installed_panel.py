@@ -32,6 +32,34 @@ class ForbidOptionalImports(importlib.abc.MetaPathFinder):
         return None
 
 
+def _check_command_guide(command):
+    guide = command(["commands", "--json"], 0)
+    names = {row["name"] for row in guide["commands"]}
+    if (guide["schema"] != "lure-command-guide-v1" or guide["tool"] != "lurebench"
+            or not {"commands", "referral-shift"} <= names):
+        raise ValueError("installed command guide lost its identity or entries")
+    matches = command(["commands", "--find", "audit missed fraud", "--json"], 0)
+    found = {row["name"] for row in matches["commands"]}
+    if "audit-bound" not in found or not found < names:
+        raise ValueError("installed command guide lost task search")
+
+
+def _check_shift_plan(command):
+    # At capacity, one unresolved and two unsampled cases still span three counts.
+    args = ["plan-referral-shift", "--added", "3", "2", "1", "--removed", "2", "1", "0"]
+    for target, status in ((3, 0), (2, 1)):
+        if command([*args, "--max-width", str(target)], status) != {
+            "schema": "lurebench-referral-shift-plan-v1",
+            "confidence_bps": 9500, "tail_confidence_bps": 9875,
+            "max_width": target, "feasible": status == 0, "total_sample": 3, "worst_width": 3,
+            "added": {"population": 3, "capacity": 2, "reserve": 1,
+                      "sample": 2, "worst_width": 2},
+            "removed": {"population": 2, "capacity": 1, "reserve": 0,
+                        "sample": 1, "worst_width": 1},
+        }:
+            raise ValueError("installed referral shift planner lost the capacity-limited width")
+
+
 def _check_private_assignments(command, work, dataset, evidence_path, root):
     directory = work / "assignments"
     receipt = command([
@@ -640,6 +668,7 @@ def check(root: Path) -> None:
                 raise ValueError("installed panel command returned unexpected status")
             return json.loads(output.getvalue())
 
+        _check_command_guide(command)
         size = command(["audit-size", "--population", "1000", "--max-total", "10"], 0)
         if size["minimum_clean_sample"] != 238:
             raise ValueError("installed clean audit planner returned the wrong size")
@@ -648,6 +677,89 @@ def check(root: Path) -> None:
                              "--confirmed", "0", "--unresolved", str(unresolved)], 0)
             if limit["upper_fraction"] != {"numerator": upper, "denominator": 1000}:
                 raise ValueError("installed finite audit lost unresolved cases")
+
+        # With both unrouted cases clear, recall is 0/0 or 1/1, never zero.
+        routing = command(["routing-bounds", "--unrouted", "2", "2", "0", "0",
+                           "--routed", "0", "1", "1"], 0)
+        one = {"numerator": 1, "denominator": 1}
+        if (routing["schema"] != "lurebench-routing-bounds-v1" or routing["processed"] != 4
+                or routing["counts"]["tp"] != {"low": 0, "high": 1}
+                or routing["rates"]["recall"] != {"low": one, "high": one, "undefined_possible": True}):
+            raise ValueError("installed routing bounds lost conditional recall")
+
+        resolved = command(["routing-bounds", "--unrouted", "4", "4", "1", "1",
+                            "--routed", "2", "1", "0"], 0)
+        two_thirds = {"numerator": 2, "denominator": 3}
+        if (resolved["counts"]["fn"] != {"low": 1, "high": 2}
+                or resolved["rates"]["false_positive_rate"] != {
+                    "low": {"numerator": 1, "denominator": 4},
+                    "high": {"numerator": 1, "denominator": 3}, "undefined_possible": False,
+                } or resolved["rates"]["precision"] != {
+                    "low": two_thirds, "high": two_thirds, "undefined_possible": False,
+                }):
+            raise ValueError("installed routing bounds miscounted resolved referrals")
+
+        # Swapping ten referrals each way keeps workload flat but changes who is referred.
+        shift = command(["referral-shift", "--both", "25", "--neither", "955",
+                         "--added", "10", "10", "7", "1", "--removed", "10", "10", "2", "1",
+                         "--confidence-bps", "9500"], 0)
+        if shift != {
+            "schema": "lurebench-referral-shift-v1",
+            "confidence_bps": 9500, "tail_confidence_bps": 9875, "coverage_floor_bps": 9500,
+            "both": 25, "neither": 955, "processed": 1000, "changed": 20,
+            "added": {"population": 10, "sample": 10, "confirmed": 7, "unresolved": 1,
+                      "fraud": {"low": 7, "high": 8}},
+            "removed": {"population": 10, "sample": 10, "confirmed": 2, "unresolved": 1,
+                        "fraud": {"low": 2, "high": 3}},
+            "delta": {
+                "referrals": 0,
+                "fraud_referred": {"low": 4, "high": 6},
+                "legitimate_referred": {"low": -6, "high": -4},
+                "missed_fraud": {"low": -6, "high": -4},
+            },
+        }:
+            raise ValueError("installed referral shift lost the effect at unchanged workload")
+        _check_shift_plan(command)
+
+        budget = command(["audit-family-budget", "--sites", "3", "--confidence-bps", "8501"], 0)
+        if budget != {"sites": 3, "confidence_bps": 8501, "site_confidence_bps": 9501,
+                      "coverage_floor_bps": 8503, "unused_alpha_bps": 2}:
+            raise ValueError("installed audit family rounded the error budget incorrectly")
+        family = command(["audit-family", "--site", "6", "3", "0", "0",
+                          "--site", "10", "5", "0", "1", "--site", "4", "4", "2", "0",
+                          "--confidence-bps", "8501"], 0)
+        # At 499 bps, 1/20 retains 3; 26/252 retains 5 but 6/252 rejects 6.
+        limits = [(b["confidence_bps"], b["upper_total"]) for b in family["bounds"]]
+        if (family["schema"] != "lurebench-audit-family-v1" or family["budget"] != budget
+                or limits != [(9501, 3), (9501, 5), (9501, 2)]
+                or family["totals"] != {
+                    "population": 20, "sample": 12, "confirmed": 2, "unresolved": 1,
+                    "cleared": 9, "possible": 3, "upper_total": 10,
+                    "upper_fraction": {"numerator": 10, "denominator": 20},
+                }):
+            raise ValueError("installed audit family lost site limits or combined counts")
+
+        allocation_args = ["audit-allocate", "--site", "2", "2", "0", "--site", "6", "3", "0",
+                           "--site", "2", "2", "1", "--confidence-bps", "8501"]
+        # Even the smallest nonzero tail (1/20) exceeds 499 bps, so sum U = 11 - sum s.
+        # Six reviews suffice for 5; (1, 3, 2) wins the tie. At capacity, sum U = 4.
+        allocation = {"schema": "lurebench-audit-allocation-v1", "budget": budget,
+                      "capacity_upper_total": 4}
+        if command([*allocation_args, "--max-total", "5"], 0) != {
+            **allocation, "max_total": 5, "feasible": True,
+            "minimum_reviews": 6, "projected_upper_total": 5,
+            "sites": [
+                {"population": 2, "capacity": 2, "reserve": 0, "sample": 1, "upper_total": 1},
+                {"population": 6, "capacity": 3, "reserve": 0, "sample": 3, "upper_total": 3},
+                {"population": 2, "capacity": 2, "reserve": 1, "sample": 2, "upper_total": 1},
+            ],
+        }:
+            raise ValueError("installed audit allocation lost the minimum or site-order tie break")
+        if command([*allocation_args, "--max-total", "3"], 1) != {
+            **allocation, "max_total": 3, "feasible": False,
+            "minimum_reviews": None, "projected_upper_total": None, "sites": [],
+        }:
+            raise ValueError("installed audit allocation misreported an infeasible target")
 
         evaluated = command(["eval", "--dataset", str(work / "records.jsonl"),
                              "--bootstrap", "20", "--seed", "41", "--json"], 0)[0]

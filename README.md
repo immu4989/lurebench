@@ -41,11 +41,21 @@ One schema. Three evaluation regimes. Honest answers about what survives deploym
 
 ## Start with your problem
 
+**Offline command finder (unreleased).** Try `lurebench commands --find "audit missed fraud"`
+or `lurebench commands --find calibration`, then `lurebench audit-bound --help`.
+Search lists matching commands; it never runs one. Use keywords, not
+private data. Use `lurebench commands --json` for the full index.
+
 | What you need | Start here |
 |---|---|
 | Compare predictions from your private detector, without sharing messages or calling a provider | [Bring your own predictions — offline tutorial](docs/EXTERNAL_PREDICTIONS.md) **(unreleased)** |
 | Run a baseline benchmark without API keys | [Quickstart](#quickstart) |
 | Plan a random spot check and bound missed fraud in one fixed queue, including unresolved reviews | [Finite-population audit](docs/FINITE_AUDIT.md) **(unreleased)** |
+| Check how many legitimate cases could be referred and how much fraud could be missed | [Referral metrics and an offline worksheet example](docs/ROUTING_BOUNDS.md) **(unreleased)** |
+| Compare two policies without relabeling all unchanged cases | [Same queue size, different people](docs/REFERRAL_SHIFT.md) **(unreleased)** |
+| Budget reviews to meet a precision target even with unresolved cases | [Plan a paired audit](docs/REFERRAL_SHIFT.md#how-much-review-time-should-we-budget) **(unreleased)** |
+| Combine regional audits when offices review different fractions of their queues | [Simultaneous multi-site limits](docs/AUDIT_FAMILY.md) **(unreleased)** |
+| Find the fewest reviews needed across offices with different staffing limits | [Plan the workload before drawing](docs/AUDIT_ALLOCATION.md) **(unreleased)** |
 | Compare a model upgrade while retaining abstentions and related-message families | [Paired comparisons and grouped uncertainty](docs/PAIRED_COMPARISON.md) **(unreleased)** |
 | Collect two separate reviews without exposing stored labels or the other person's decisions | [Private assignments, response merge and replay](docs/LABEL_ASSIGNMENTS.md) **(unreleased)** |
 | Check whether disputed human labels could reverse an apparent model improvement | [Reference-label sensitivity — offline demo and exact replay](docs/LABEL_SENSITIVITY.md) **(unreleased)** |
@@ -366,7 +376,10 @@ score snapshot rather than making additional detector calls.
 | **A procurement or assurance team** | Evaluate a proprietary image against a private held-out set, preserve an immutable report, and pool compatible signed field evidence without collecting messages. |
 | **An agent platform or frontier AI team** | Test typed isolation and lifecycle controls with LurePermit/LureIdentity, use LureMandate to verify transaction-specific human authority and split-budget resistance, detect cross-run information transfer and residual state with LureChannel, bind every workload to approved models, images, policies, AI-BOMs, and provenance with LureArtifact, authenticate bounded DSSE/SLSA expectations with LureAttest, reconcile CycloneDX/SPDX release twins with LureBOM, use LureRecall to scope and measure a transitive component recall, then measure monitor detection with LureBoundary—without exploit payloads or model reasoning. |
 
-Everything runs out of the box with no model downloads or API keys; provider keys are only needed to *generate* new lures or run LLM-based attacks, and never touch api.openai.com or api.anthropic.com.
+The offline audits and template generator need no model downloads or API
+keys. Optional hosted integrations, including OpenAI moderation and the
+Anthropic generator, can send data to providers and incur charges. Check
+the selected detector or generator before using sensitive data.
 
 ## The finding
 

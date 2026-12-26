@@ -692,16 +692,61 @@ def _cmd_audit_splits(args: argparse.Namespace) -> int:
 def _cmd_finite_audit(args: argparse.Namespace) -> int:
     from .finite_audit import audit_bound, clearance_margin, minimum_clean_sample
 
+    status = 0
     try:
         if args.command == "audit-bound":
             result = audit_bound(
                 args.population, args.sample, args.confirmed, args.unresolved, args.confidence_bps
             )
+        elif args.command == "routing-bounds":
+            from .routing_bounds import routing_bounds
+
+            fraud, benign, unresolved = args.routed
+            result = routing_bounds(
+                *args.unrouted, routed_fraud=fraud, routed_benign=benign,
+                routed_unresolved=unresolved, confidence_bps=args.confidence_bps,
+            )
+        elif args.command == "referral-shift":
+            from .referral_shift import referral_shift
+
+            fields = ("population", "sample", "confirmed", "unresolved")
+            result = referral_shift(
+                dict(zip(fields, args.added, strict=True)),
+                dict(zip(fields, args.removed, strict=True)),
+                both=args.both, neither=args.neither, confidence_bps=args.confidence_bps,
+            )
+        elif args.command == "plan-referral-shift":
+            from .shift_plan import plan_shift
+
+            fields = ("population", "capacity", "reserve")
+            result = plan_shift(
+                dict(zip(fields, args.added, strict=True)),
+                dict(zip(fields, args.removed, strict=True)),
+                max_width=args.max_width, confidence_bps=args.confidence_bps,
+            )
+            status = 0 if result["feasible"] else 1
         elif args.command == "audit-margin":
             result = clearance_margin(
                 args.population, args.sample, args.confirmed, args.unresolved,
                 args.max_total, args.confidence_bps,
             )
+        elif args.command == "audit-family-budget":
+            from .audit_family import family_budget
+
+            result = family_budget(args.sites, args.confidence_bps)
+        elif args.command == "audit-family":
+            from .audit_family import family_bound
+
+            fields = ("population", "sample", "confirmed", "unresolved")
+            rows = [dict(zip(fields, site, strict=True)) for site in args.site]
+            result = family_bound(rows, args.confidence_bps)
+        elif args.command == "audit-allocate":
+            from .audit_allocation import allocate_reviews
+
+            fields = ("population", "capacity", "reserve")
+            rows = [dict(zip(fields, site, strict=True)) for site in args.site]
+            result = allocate_reviews(rows, args.max_total, args.confidence_bps)
+            status = 0 if result["feasible"] else 1
         else:
             result = {
                 "schema": "lurebench-finite-audit-size-v1",
@@ -713,10 +758,10 @@ def _cmd_finite_audit(args: argparse.Namespace) -> int:
                 ),
             }
     except ValueError as exc:
-        print(f"! {args.command}: {exc}", file=sys.stderr)
+        print(f"! {args.command}: {getattr(args, '_audit_error', exc)}", file=sys.stderr)
         return 2
     print(json.dumps(result, indent=2, allow_nan=False))
-    return 0
+    return status
 
 
 def _cmd_calibrate(args: argparse.Namespace) -> int:
@@ -3138,9 +3183,13 @@ class _CommandParser(argparse.ArgumentParser):
             self._assignment_error()
         if self.get_default("func") is _cmd_label_review:
             message = "invalid private label review arguments; see --help"
-        super().error(message)
+        super().error(self.get_default("_audit_error") or message)
 
     def parse_known_args(self, args=None, namespace=None):
+        if self.get_default("_guide") and args:
+            if any(flag.startswith("-h") or flag == "--help" for flag in args):
+                if len(args) != 1 or args[0] not in ("-h", "--help"):
+                    self.error("help must be used alone")
         parsed, extras = super().parse_known_args(args, namespace)
         # Otherwise argparse forwards unknown options and values to the parent,
         # which echoes them verbatim even if the subcommand redacts its errors.
@@ -3149,14 +3198,38 @@ class _CommandParser(argparse.ArgumentParser):
                 self._assignment_error()
         if extras and getattr(parsed, "func", None) is _cmd_label_review:
             self.error("unexpected private label review arguments")
+        if extras and getattr(parsed, "_audit_error", None):
+            self.error(parsed._audit_error)
         return parsed, extras
 
 
 def build_parser() -> argparse.ArgumentParser:
+    from .command_guide import Catalog
     from .label_sensitivity import SOURCE_NAMES
 
-    parser = _CommandParser(prog="lurebench", description=__doc__)
-    sub = parser.add_subparsers(dest="command", required=True)
+    parser = _CommandParser(
+        prog="lurebench", formatter_class=argparse.RawDescriptionHelpFormatter,
+        description=(
+            "Evaluate fraud detectors and inspect evidence.\n\n"
+            "Find a task without running it:\n"
+            '  lurebench commands --find "audit missed fraud"\n'
+            "  lurebench commands --find calibration\n"
+            "  lurebench commands --json\n"
+            "  lurebench COMMAND --help"
+        ),
+    )
+    sub = Catalog(parser)
+    guide = sub.add_parser(
+        "commands", allow_abbrev=False, help="search the offline command guide by task",
+        description="Find a task offline. Use keywords, not private messages.",
+    )
+    guide.add_argument("--find", action=_SingleReviewValue, metavar="TEXT",
+                       help='match all keywords, e.g. "audit missed fraud"; use '
+                            '--find=-audit for leading hyphens')
+    guide.add_argument("--json", action=_SingleReviewValue, nargs=0,
+                       help="print a machine-readable list")
+    guide.set_defaults(func=sub.run, _guide=True,
+                       _audit_error="invalid guide options; see commands --help")
 
     p_checkpoint = sub.add_parser(
         "checkpoint-inspect", help="inspect and hash local sharded Safetensors without model loading"
@@ -3442,9 +3515,14 @@ def build_parser() -> argparse.ArgumentParser:
             p_handoff.add_argument("--out", required=True, help="new private directory or output file")
         p_handoff.set_defaults(func=_cmd_handoff, handoff_operation=operation)
 
-    for operation in ("prepare", "verify", "convert", "verify-outcomes"):
+    for operation, summary in {
+        "prepare": "create a repeated-trial request without sharing labels",
+        "verify": "check a retained repeated-trial request against its private plan",
+        "convert": "convert a repeated-trial response to private outcomes",
+        "verify-outcomes": "reproduce private trial outcomes from the retained response",
+    }.items():
         command = "verify-trial-handoff-outcomes" if operation == "verify-outcomes" else f"{operation}-trial-handoff"
-        p_trial_handoff = sub.add_parser(command, help="retain private labels during a repeated-trial handoff")
+        p_trial_handoff = sub.add_parser(command, help=summary)
         p_trial_handoff.add_argument("--dataset", required=True)
         p_trial_handoff.add_argument("--plan", required=True, help="retained original trial plan; keep private")
         if operation != "prepare":
@@ -4453,6 +4531,81 @@ def build_parser() -> argparse.ArgumentParser:
             "Unresolved cases count as possible events. " + sampling
         ),
     )
+    p_routing = sub.add_parser(
+        "routing-bounds", allow_abbrev=False,
+        help="bound referral recall, false positive rate and precision",
+        description=(
+            "Report simultaneous JSON bounds for a frozen set of processed unique cases only. "
+            "High and review are referrals; low is unrouted. Draw a fixed-size simple random "
+            "sample without replacement from the unrouted cases. Assume accurate final labels; "
+            "count missing and uncertain labels as unresolved."
+        ),
+    )
+    p_routing.add_argument(
+        "--unrouted", type=int, nargs=4, required=True, action=_SingleAuditValue,
+        metavar=("N", "sample", "confirmed", "unresolved"),
+        help="population N (1 to 10000), sample size (1 to N) and sample counts",
+    )
+    p_routing.add_argument(
+        "--routed", type=int, nargs=3, required=True, action=_SingleAuditValue,
+        metavar=("fraud", "benign", "unresolved"),
+        help="nonnegative counts for all referrals (total 0 to 10000)",
+    )
+    p_shift = sub.add_parser(
+        "referral-shift", allow_abbrev=False,
+        help="bound changes in referrals and missed fraud for two fixed policies",
+        description=(
+            "Report simultaneous JSON bounds on changes (candidate minus baseline) for two "
+            "fixed binary referral policies on one frozen cohort of 1 to 1000000 processed "
+            "unique cases with stable true status. In each changed group, draw a fixed-size "
+            "simple random sample without replacement. Count missing and disputed reviews "
+            "as unresolved in both tails. The four-tail Bonferroni split does not require "
+            "independence between groups."
+        ),
+    )
+    p_shift.add_argument(
+        "--both", type=int, required=True, action=_SingleAuditValue,
+        help="cases referred by both policies",
+    )
+    p_shift.add_argument(
+        "--neither", type=int, required=True, action=_SingleAuditValue,
+        help="cases referred by neither policy",
+    )
+    p_shift_plan = sub.add_parser(
+        "plan-referral-shift", allow_abbrev=False,
+        help="plan reviews for a worst-case referral change interval width",
+        description=(
+            "Before any draws, minimize total reviews for a target width (high minus low, "
+            "in cases) on all three signed changes (candidate minus baseline). Account for "
+            "every label pattern up to each direction's unresolved reserve. Draw a fixed-size "
+            "simple random sample without replacement in each direction. If infeasible, "
+            "report the narrowest achievable worst-case width as JSON and exit 1."
+        ),
+    )
+    p_shift_plan.set_defaults(_audit_error="invalid referral shift plan arguments; see --help")
+    for flag, direction in (("--added", "candidate-only"), ("--removed", "baseline-only")):
+        p_shift.add_argument(
+            flag, type=int, nargs=4, required=True, action=_SingleAuditValue,
+            metavar=("N", "sample", "confirmed", "unresolved"),
+            help=f"{direction} referrals: population N (0 to 1000), sample size (0 to N), "
+            "confirmed fraud and unresolved sample counts",
+        )
+        p_shift_plan.add_argument(
+            flag, type=int, nargs=3, required=True, action=_SingleAuditValue,
+            metavar=("N", "cap", "reserve"),
+            help=f"{direction} referrals: population N (0 to 1000), review capacity (0 to N) "
+            "and unresolved reserve (0 to N)",
+        )
+    p_shift_plan.add_argument(
+        "--max-width", type=int, required=True, action=_SingleAuditValue, metavar="K",
+        help="maximum full interval width in cases (0 to 2000), not a radius",
+    )
+    for p_finite in (p_shift, p_shift_plan):
+        p_finite.add_argument(
+            "--confidence-bps", type=int, default=9500, action=_SingleAuditValue,
+            help="simultaneous confidence in basis points (1 to 9996; default: %(default)s)",
+        )
+        p_finite.set_defaults(func=_cmd_finite_audit)
     p_size = sub.add_parser(
         "audit-size", allow_abbrev=False,
         help="find the smallest clean sample for a target upper bound",
@@ -4470,11 +4623,63 @@ def build_parser() -> argparse.ArgumentParser:
             "limit above a fixed target. Not an estimate of reviewer error. " + sampling
         ),
     )
+    family_sampling = (
+        "Freeze the disjoint sites, sample sizes and family confidence before outcomes. "
+        "Draw one simple random sample without replacement per site. Clearances must "
+        "be accurate; count all missing and uncertain reviews as unresolved possible events. "
+        "The equal Bonferroni split requires at least one basis point of error per site, "
+        "including censuses. No independence across sites is required. "
+        "No claim about recall, future risk, independence or provenance."
+    )
+    p_family_budget = sub.add_parser(
+        "audit-family-budget", allow_abbrev=False,
+        help="plan the confidence split for simultaneous site audits",
+        description="Report the per-site confidence and family coverage floor as JSON. "
+        + family_sampling,
+    )
+    p_family_budget.add_argument(
+        "--sites", type=int, required=True, action=_SingleAuditValue, metavar="M",
+        help="number of disjoint sites (2 to 32)",
+    )
+    p_family = sub.add_parser(
+        "audit-family", allow_abbrev=False,
+        help="bound the total event count across disjoint sites",
+        description=(
+            "Report simultaneous upper bounds in site order as JSON. The family limit "
+            "divides the sum of site upper totals by the sum of populations, without "
+            "pooling sample rates. " + family_sampling
+        ),
+    )
+    p_family.add_argument(
+        "--site", type=int, nargs=4, action="append", required=True,
+        metavar=("N", "n", "confirmed", "unresolved"),
+        help="repeat for 2 to 32 sites: population N (1 to 10000), sample size n and counts",
+    )
+    p_allocate = sub.add_parser(
+        "audit-allocate", allow_abbrev=False,
+        help="plan simultaneous site reviews before any draws",
+        description=(
+            "Before any draws, fix each site's reserve of possible events (confirmed, "
+            "missing and uncertain). Minimize reviews for these fixed reserves only, "
+            "breaking ties by the lexicographically smallest sample sizes in site order. "
+            "The JSON projection does not guarantee an outcome. " + family_sampling
+        ),
+    )
+    p_allocate.add_argument(
+        "--site", type=int, nargs=3, action="append", required=True, metavar=("N", "H", "r"),
+        help="repeat for 2 to 32 sites: population N (1 to 1000), capacity H (1 to N), "
+        "reserve r (0 to min(10, H))",
+    )
+    p_allocate.add_argument(
+        "--max-total", type=int, required=True, action=_SingleAuditValue, metavar="K",
+        help="largest acceptable sum of site upper totals (0 to min(512, total population))",
+    )
     for p_finite in (p_bound, p_size, p_margin):
         p_finite.add_argument(
             "--population", type=int, required=True, action=_SingleAuditValue,
             help="total population size (1 to 10000)",
         )
+    for p_finite in (p_bound, p_routing, p_size, p_margin, p_family_budget, p_family, p_allocate):
         p_finite.add_argument(
             "--confidence-bps", type=int, default=9500, action=_SingleAuditValue,
             help="confidence in basis points (1 to 9999; default: %(default)s)",

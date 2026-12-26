@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+- Find commands by task without running them. Root help now includes a
+  short guide; `commands --find "audit missed fraud"` and `commands --json`
+  support keyword search and a machine-readable local index.
+
+- `plan-referral-shift` finds the fewest reviews meeting a worst-case
+  precision target, accounting for incomplete reviews and capacity limits.
+
+- `referral-shift` bounds changes in fraud and legitimate referrals for a
+  fixed paired cohort using only samples from the two directions of change.
+
+- Cross-check the synthetic referral worksheet with an independent integer
+  calculation, including the effect of a missing review and undefined rates.
+
+- Bound referral recall, false-positive rate and precision from one random
+  low-tier audit and counts covering all referrals. `routing-bounds` keeps
+  unresolved cases and distinguishes undefined rates from zero.
+
+- Document the [candidate wheel handoff](docs/CANDIDATE_PAIR.md) and why
+  matching the consumer's version string alone cannot identify the build.
+
+- Plan the minimum total number of reviews under fixed site capacities,
+  possible-event reserves and a simultaneous upper-count target with
+  `audit-allocate`. Return an explicit infeasible result when all available
+  reviews would still fall short under the specified scenario.
+
+- Plan a shared confidence budget and bound the total across 2–32 disjoint
+  queues with `audit-family-budget` and `audit-family`. Retain unresolved
+  selections at each site and report the population denominator, not the
+  pooled sample size.
+
 - Use `audit-margin` to find how many mistaken clearances would put the
   finite-population upper count over a specified target.
 
