@@ -160,6 +160,22 @@ def test_real_lock_dependency_profiles(tmp_path, selected):
         profile(2, *flags, "--verify", changed)
 
 
+def test_single_cpu_profile_excludes_accelerate_without_hiding_lock_finding(tmp_path):
+    project, _, package, version, frameworks = _target()
+    repository = f"example/{project}"
+    alerts = tmp_path / "alerts.json"
+    alerts.write_text(json.dumps([_alert(repository, package, version)]), encoding="utf-8")
+    output = tmp_path / "single-cpu.json"
+    for mode in ("--out", "--verify"):
+        _run("check_dependency_profile.py", repository, alerts, 0, "--uv", UV,
+             "--extra", "llamaguard-cpu", mode, output)
+    report = json.loads(output.read_bytes())
+    assert report["lock_comparison"]["counts"]["affected"] == 1
+    assert report["counts"]["not_selected"] == 1
+    selected = {row["name"] for row in report["inventory"]["selected_packages"]}
+    assert frameworks <= selected and package not in selected
+
+
 @pytest.mark.parametrize("mixed", [False, True], ids=["empty", "mixed"])
 def test_incomplete_snapshot_on_real_lock(tmp_path, mixed):
     project, extra, package, version, _ = _target()
@@ -184,7 +200,8 @@ def test_incomplete_snapshot_on_real_lock(tmp_path, mixed):
 
 
 @pytest.mark.skipif("LURE_PROFILE_PIP" not in os.environ, reason="opt in with pinned pip Python")
-def test_real_pip_inspect_detects_extra_distribution_even_if_core_does_not(tmp_path):
+@pytest.mark.parametrize("case", ["match", "stale", "unexpected"])
+def test_real_pip_inspect_detects_package_and_metadata_drift(tmp_path, case):
     """Produce pip's real format from synthetic metadata, without installing anything."""
     project, _, package, version, _ = _target()
     repository = f"example/{project}"
@@ -197,37 +214,68 @@ def test_real_pip_inspect_detects_extra_distribution_even_if_core_does_not(tmp_p
     target = tmp_path / "site-packages"
     target.mkdir()
 
-    def add(name, version):
+    def add(name, version, headers=()):
         info = target / f"{name.replace('-', '_')}-{version}.dist-info"
         info.mkdir()
         (info / "METADATA").write_text(
-            f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n\n"
-            "private-metadata-test-sentinel\n"
+            f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n"
+            + "".join(f"{header}\n" for header in headers)
+            + "\nprivate-metadata-test-sentinel\n",
+            encoding="utf-8",
         )
 
-    add(project, tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"])
+    with (ROOT / "pyproject.toml").open("rb") as stream:
+        root = tomllib.load(stream)["project"]
+    extras = root["optional-dependencies"]
+    optional = [
+        f"{requirement}; extra == '{extra}'"
+        for extra, requirements in extras.items()
+        for requirement in requirements
+    ]
+    stale = case == "stale"
+    if stale:
+        # Omit just one unselected requirement, keeping its extra and the same root version.
+        optional.pop()
+    requirements = [*root["dependencies"], *optional]
+    add(project, root["version"], [
+        f"Requires-Python: {root['requires-python']}",
+        *(f"Provides-Extra: {extra}" for extra in extras),
+        *(f"Requires-Dist: {requirement}" for requirement in requirements),
+    ])
     for item in proposed["inventory"]["selected_packages"]:
         add(item["name"], item["version"])
-    for drift in (False, True):
-        if drift:
-            add(package, version)
-        raw = subprocess.check_output([
-            os.environ["LURE_PROFILE_PIP"], "-B", "-I", "-m", "pip", "--isolated",
-            "--disable-pip-version-check", "--no-cache-dir", "inspect", "--path", target,
-        ], timeout=45)
-        assert json.loads(raw)["pip_version"] == "26.3"
-        assert b"private-metadata-test-sentinel" in raw
-        snapshot = tmp_path / f"inspect-{drift}.json"
-        snapshot.write_bytes(raw)
-        output = tmp_path / f"installed-{drift}.json"
-        for operation in ("--out", "--verify"):
-            _run(script, repository, alerts, int(drift), "--uv", UV, "--inspect", snapshot,
-                 operation, output)
-        report = json.loads(output.read_bytes())
-        assert report["status"] == ("drift" if drift else "matches_profile")
-        assert report["profile"] == proposed
-        assert report["alert_counts"]["affected"] == int(drift)
-        assert report["counts"]["unexpected"] == int(drift)
-        assert b"private-metadata-test-sentinel" not in output.read_bytes()
-        assert str(target) not in output.read_text()
-        assert snapshot.read_bytes() == raw
+    unexpected = case == "unexpected"
+    if unexpected:
+        add(package, version)
+
+    raw = subprocess.check_output([
+        os.environ["LURE_PROFILE_PIP"], "-B", "-I", "-m", "pip", "--isolated",
+        "--disable-pip-version-check", "--no-cache-dir", "inspect", "--path", target,
+    ], timeout=45)
+    assert json.loads(raw)["pip_version"] == "26.3"
+    assert b"private-metadata-test-sentinel" in raw
+    snapshot = tmp_path / "inspect.json"
+    snapshot.write_bytes(raw)
+    output = tmp_path / "installed.json"
+    drift = stale or unexpected
+    for operation in ("--out", "--verify"):
+        _run(script, repository, alerts, int(drift), "--uv", UV, "--inspect", snapshot,
+             operation, output)
+    report = json.loads(output.read_bytes())
+    assert report["schema"] == "lure-installed-profile-v2"
+    assert report["status"] == ("drift" if drift else "matches_profile")
+    assert report["project_metadata"] == {
+        "status": "drift" if stale else "match",
+        "checks": {"requires_python": True, "provides_extra": True, "requires_dist": not stale},
+    }
+    assert report["profile"] == proposed
+    assert report["alert_counts"]["affected"] == int(unexpected)
+    assert report["counts"] == {
+        "match": proposed["inventory"]["selected_count"] + 1,
+        "missing": 0, "version_mismatch": 0, "unexpected": int(unexpected), "source_review": 0,
+    }
+    rendered = output.read_text()
+    assert "private-metadata-test-sentinel" not in rendered
+    assert str(target) not in rendered
+    assert all(requirement not in rendered for requirement in requirements)
+    assert snapshot.read_bytes() == raw

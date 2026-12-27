@@ -51,6 +51,7 @@ constraint-dependencies = [
 [project.optional-dependencies]
 binoculars = ["torch>=2.0", "transformers>=5.25.0"]
 llamaguard = ["torch>=2.0", "transformers>=5.25.0", "accelerate>=0.26"]
+llamaguard-cpu = ["torch>=2.0", "transformers>=5.25.0"]
 openai = ["openai>=1.0"]
 hub = ["huggingface_hub>=0.23"]
 generate = ["anthropic>=0.40"]

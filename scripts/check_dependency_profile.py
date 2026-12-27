@@ -184,7 +184,9 @@ def _compare(args):
                      lambda extras: _export(*raw[:2], extras, args.uv))
     if args.inspect is not None:
         installed = _sibling("installed_dependency_profile")
-        result = installed.compare_installation(raw[0], result, raw[3])
+        result = installed.compare_installation(
+            raw[0], result, raw[3], legacy=bool(args.legacy_inspect_v1),
+        )
     encoded = alerts._encode(result)
     if len(encoded) > LIMIT or tuple(lock._capture(path, LIMIT) for path in paths) != raw:
         raise ValueError("profile report too large or inputs changed")
@@ -216,11 +218,17 @@ def main(argv=None):
     parser.add_argument("--extra", action="append", default=[])
     parser.add_argument("--inspect", type=Path, action=_Once,
                         help="also compare retained pip inspect v1 metadata with this profile")
+    parser.add_argument("--legacy-inspect-v1", action="count", default=0,
+                        help="only replay a pre-v2 installed report without declaration checks")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--out", type=Path, action=_Once)
     mode.add_argument("--verify", type=Path, action=_Once)
     try:
         args = parser.parse_args(argv)
+        if args.legacy_inspect_v1 and (
+            args.legacy_inspect_v1 != 1 or args.inspect is None or args.verify is None
+        ):
+            raise ValueError("legacy mode requires installed v1 verification")
         args.root = args.root or Path(".")
         result = _compare(args)
     except (OSError, ValueError, TypeError, KeyError, RecursionError, AttributeError,
@@ -238,6 +246,10 @@ def main(argv=None):
     if args.inspect is not None:
         summary["alert_counts"] = result["alert_counts"]
         summary["profile_status"] = profile["status"]
+        if args.legacy_inspect_v1:
+            summary["legacy_inspect_v1"] = True
+        else:
+            summary["project_metadata"] = result["project_metadata"]
     print(json.dumps(summary, sort_keys=True))
     return EXITS[result["status"]]
 

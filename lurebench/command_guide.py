@@ -18,6 +18,9 @@ class Catalog:
         self._commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
         self._help: dict[str, str] = {}
 
+    def __contains__(self, name: str) -> bool:
+        return name in self._help
+
     def add_parser(self, name: str, **kwargs):
         self._help[name] = kwargs["help"]
         return self._commands.add_parser(name, **kwargs)

@@ -64,23 +64,37 @@ def _headers(raw: bytes, expected: dict[str, str]) -> Message:
 
 def _transformers_extras(metadata: Message) -> None:
     # The isolated (-I -S) gate checks Hatchling's simple extra markers, not arbitrary PEP 508.
-    required = {"binoculars", "llamaguard", "all"}
-    if not required.issubset(metadata.get_all("Provides-Extra", [])):
+    required = {"binoculars", "llamaguard", "llamaguard-cpu", "all"}
+    declared = metadata.get_all("Provides-Extra", [])
+    if any(declared.count(extra) != 1 for extra in required):
         raise ValueError("wheel does not declare all transformers extras")
+    cpu_torch = False
     for value in metadata.get_all("Requires-Dist", []):
-        requirement = str(value).strip()
-        name = re.match(r"[\w.-]+", requirement)
-        if not name or name[0].lower() != "transformers":
-            continue
+        dependency, _, marker = str(value).strip().partition(";")
+        name = re.match(r"[\w.-]+", dependency)
+        if not name:
+            raise ValueError("invalid wheel dependency")
+        package = name[0].lower()
+        # The core is dependency-free: every requirement must belong to one named extra.
         match = re.fullmatch(
-            r"""\s*>=\s*5\.25\.0\s*;\s*extra\s*==\s*(['"])(\w+)\1""",
-            requirement[name.end() :],
+            r"""extra\s*==\s*(['"])([a-z0-9]+(?:-[a-z0-9]+)*)\1""", marker.strip()
         )
-        if not match or match[2] not in required:
-            raise ValueError("unexpected transformers requirement in wheel")
-        required.remove(match[2])
+        if not match or match[2] not in declared:
+            raise ValueError(f"missing or invalid wheel extra marker for {package}")
+        extra = match[2]
+        specifier = dependency[name.end() :].strip()
+        if package == "transformers":
+            if extra not in required or not re.fullmatch(r">=\s*5\.25\.0", specifier):
+                raise ValueError("unexpected transformers requirement in wheel")
+            required.remove(extra)
+        elif extra == "llamaguard-cpu":
+            if cpu_torch or package != "torch" or not re.fullmatch(r">=\s*2\.0", specifier):
+                raise ValueError(f"unexpected {package} requirement for llamaguard-cpu in wheel")
+            cpu_torch = True
     if required:
         raise ValueError("wheel lacks a required transformers dependency")
+    if not cpu_torch:
+        raise ValueError("wheel lacks the llamaguard-cpu torch dependency")
 
 
 def _entry_points(raw: bytes, project: dict) -> None:

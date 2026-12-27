@@ -52,7 +52,10 @@ private data. Use `lurebench commands --json` for the full index.
 | Run a baseline benchmark without API keys | [Quickstart](#quickstart) |
 | Plan a random spot check and bound missed fraud in one fixed queue, including unresolved reviews | [Finite-population audit](docs/FINITE_AUDIT.md) **(unreleased)** |
 | Check how many legitimate cases could be referred and how much fraud could be missed | [Referral metrics and an offline worksheet example](docs/ROUTING_BOUNDS.md) **(unreleased)** |
-| Compare two policies without relabeling all unchanged cases | [Same queue size, different people](docs/REFERRAL_SHIFT.md) **(unreleased)** |
+| Did reviews finish on time? Only have arrivals and closure counts? | [Bound deadline misses without case IDs](docs/REVIEW_DELAY.md) **(unreleased)** |
+| How many extra review slots would meet every deadline? | [Find the minimum or identify an overloaded period](docs/REVIEW_PLAN.md) **(unreleased)** |
+| How long can reviews stop before a deadline slips? | [Compare committed and standby capacity for every outage start](docs/REVIEW_CONTINUITY.md) **(unreleased)** |
+| Compare two policies without relabeling all unchanged cases | [Same queue size, different cases](docs/REFERRAL_SHIFT.md) **(unreleased)** |
 | Budget reviews to meet a precision target even with unresolved cases | [Plan a paired audit](docs/REFERRAL_SHIFT.md#how-much-review-time-should-we-budget) **(unreleased)** |
 | Combine regional audits when offices review different fractions of their queues | [Simultaneous multi-site limits](docs/AUDIT_FAMILY.md) **(unreleased)** |
 | Find the fewest reviews needed across offices with different staffing limits | [Plan the workload before drawing](docs/AUDIT_ALLOCATION.md) **(unreleased)** |
@@ -659,6 +662,10 @@ Choosing extras for an isolated evaluation? [Compare your intended installation
 with retained dependency alerts](docs/DEPENDENCY_AUDIT.md#compare-core-and-optional-dependency-profiles-offline)
 before installing. The core needs no third-party packages; `llamaguard` and
 `all` still select [Accelerate under an unresolved advisory](docs/DEPENDENCY_SECURITY.md).
+For a **single CPU** evaluation on this branch, use the narrower
+`llamaguard-cpu` extra and explicitly select `device="cpu"`. This avoids
+requesting Accelerate; it does not authorize checkpoint loading or remove
+packages from an existing environment. See [the offline checks](docs/DEPENDENCY_SECURITY.md).
 
 The full `lurebench-core` corpus lives on the [Hugging Face Hub](https://huggingface.co/datasets/immu4989/lurebench-core). Load it in one call, no manual file placement (`v0.2`):
 

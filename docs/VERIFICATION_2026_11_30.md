@@ -1562,6 +1562,20 @@ not present in the public 0.11.0 producer.
 - The index covers all 148 current top-level commands from parser
   registration. This tests discovery, not the behavior of every command.
 
+## Review timing, capacity and continuity
+
+- Synthetic [delay](REVIEW_DELAY.md) histories were checked against
+  explicit assignments. The [planner](REVIEW_PLAN.md) was checked against
+  minimum-cost enumeration, including cases that require early standby.
+- An independent slot-matching oracle checked the [outage limits](REVIEW_CONTINUITY.md)
+  across 2,060 scenarios. A paired check compared both modes with LureScope
+  replays over 3,265 interruption windows in a 200-scenario sample.
+  These are fixed unit-work scenarios, not field performance estimates.
+- The local wheel passed installed checks, including the planner and
+  interruption limits. Pinned dependency profile tests passed (8 tests).
+  A small synthetic CPU model exercised loading without Accelerate. No
+  production checkpoint or fraud accuracy was evaluated in that check.
+
 ## Remaining external work
 
 Independent external pilot validation and coordinated producer/consumer release

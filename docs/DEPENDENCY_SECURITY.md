@@ -1,5 +1,35 @@
 # Dependency security review
 
+## Evaluate the CPU adapter without Accelerate (unreleased)
+
+Use a separate, approved environment. For `device="cpu"`, install only
+the `llamaguard-cpu` extra from this checkout. Do not combine it with
+`llamaguard` or `all` if the objective is to omit Accelerate. The latter
+profiles still include the [unpatched advisory](https://github.com/advisories/GHSA-4j2p-28q2-5m79).
+The CPU option is about placement and Accelerate dispatch, not binary
+size: platform-specific Torch dependencies may still include GPU libraries.
+Check capacity and [review the actual installation](DEPENDENCY_AUDIT.md#compare-a-retained-installation-offline).
+
+The upstream adapter omits `device_map` on CPU and explicitly requests
+tensor input from the tokenizer. Mapped loading keeps the old placement
+behavior. Upstream cache identities changed; do not reuse prior score caches.
+The explicit loading opt-in is still mandatory. A local file, pinned
+revision or safetensors extension is not a trust decision.
+
+To check the adapter with generated test data in a fresh environment:
+
+```sh
+uv sync --locked --extra llamaguard-cpu --extra dev
+LUREBENCH_TEST_GUARD_CPU=1 HF_HUB_OFFLINE=1 .venv/bin/python -m pytest -q tests/test_llama_guard_cpu_stack.py
+```
+
+Installation may download packages. The test itself loads no external
+weights: it creates a five-token vocabulary and a one-layer synthetic
+model, saves and reloads local safetensors and verifies a known two-token
+continuation. The test passed locally on Python 3.13 with Torch 2.13.0,
+Transformers 5.25.0 and no Accelerate. This does not measure fraud detection,
+size a production deployment or validate an external model.
+
 ## Selected installation profiles and Transformers update — 25 December 2026
 
 For standard-library evaluation, install the core package only. For a training

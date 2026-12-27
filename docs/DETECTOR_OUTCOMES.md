@@ -133,6 +133,11 @@ An isolated Python research job may instead explicitly pass
 A pinned revision or `local_files_only=True` alone is not authorization to load.
 There is no general benchmark-CLI switch that silently enables this behavior.
 
+The unreleased [single-CPU profile](DEPENDENCY_SECURITY.md#evaluate-the-cpu-adapter-without-accelerate-unreleased)
+requires explicit `device="cpu"`. The default `"auto"` still uses Accelerate.
+Upstream tokenization now requests tensor IDs explicitly. A reviewed backend
+must itself return tensor-like IDs with `shape` and `to`, not a mapping.
+
 The optional Llama Guard 3 adapter follows the
 [documented verdict format](https://dev.meta.ai/llama/docs/model-cards-and-prompt-formats/llama-guard-3):
 `safe`, or `unsafe` followed by a newline and distinct comma-separated categories

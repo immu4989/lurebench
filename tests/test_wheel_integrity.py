@@ -40,8 +40,10 @@ def sample(tmp_path, request):
             f"Provides-Extra: {extra}\n"
             f"Requires-Dist: torch>=2.0; extra == '{extra}'\n"
             f"Requires-Dist: transformers>=5.25.0; extra == '{extra}'\n"
-            for extra in ("all", "binoculars", "llamaguard")
+            for extra in ("all", "binoculars", "llamaguard", "llamaguard-cpu")
         )
+        extras += "Requires-Dist: accelerate>=0.26; extra == 'llamaguard'\n"
+        extras += "Requires-Dist: accelerate>=0.26; extra == 'all'\n"
     members = {
         package + "/__init__.py": b"# must never execute\n",
         info + "METADATA": (
@@ -163,7 +165,10 @@ def test_recomputed_hash_does_not_hide_metadata_changes(sample, file, old, new):
     "old,new",
     [
         (b"Provides-Extra: all\n", b""),
+        (b"Provides-Extra: llamaguard-cpu\n", b""),
         (b"Requires-Dist: transformers>=5.25.0; extra == 'llamaguard'\n", b""),
+        (b"Requires-Dist: transformers>=5.25.0; extra == 'llamaguard-cpu'\n", b""),
+        (b"5.25.0; extra == 'llamaguard-cpu'", b"5.19.0; extra == 'llamaguard-cpu'"),
         (b">=5.25.0; extra == 'binoculars'", b">=4.38; extra == 'binoculars'"),
         (b"5.25.0; extra == 'all'", b"5.25.0; extra == 'dev'"),
         (b"5.25.0; extra == 'all'", b"5.25.0; extra == 'all' or extra == ''"),
@@ -174,6 +179,44 @@ def test_transformers_wheel_extras_required_even_with_valid_record(sample, old, 
     name = "lurebench-1.2.3.dist-info/METADATA"
     sample[2][name] = sample[2][name].replace(old, new)
     with pytest.raises(ValueError, match="transformers"):
+        verify(sample)
+
+
+@pytest.mark.parametrize("sample", ["lurebench"], indirect=True)
+@pytest.mark.parametrize(
+    "replacement",
+    [
+        b"",
+        b"Requires-Dist: torch>=1.9; extra == 'llamaguard-cpu'\n",
+        b"Requires-Dist: torch>=2.0; extra == 'llamaguard'\n",
+    ],
+)
+def test_llamaguard_cpu_requires_torch_with_floor(sample, replacement):
+    name = "lurebench-1.2.3.dist-info/METADATA"
+    sample[2][name] = sample[2][name].replace(
+        b"Requires-Dist: torch>=2.0; extra == 'llamaguard-cpu'\n", replacement
+    )
+    with pytest.raises(ValueError, match="torch"):
+        verify(sample)
+
+
+@pytest.mark.parametrize("sample", ["lurebench"], indirect=True)
+@pytest.mark.parametrize(
+    "requirement",
+    [
+        b"torch>=2.0; extra == 'llamaguard-cpu'",
+        b"Accelerate>=0.26; extra == 'llamaguard-cpu'",
+        b"accelerate; extra == 'llamaguard' or extra == 'llamaguard-cpu'",
+        b"other; extra == 'llamaguard-cpu'",
+        b"torch>=2.0",
+        b"accelerate>=0.26",
+        b"other; python_version >= '3.11'",
+    ],
+)
+def test_wheel_rejects_additional_cpu_or_core_dependency(sample, requirement):
+    name = "lurebench-1.2.3.dist-info/METADATA"
+    sample[2][name] = sample[2][name].replace(b"\n\n", b"\nRequires-Dist: " + requirement + b"\n\n")
+    with pytest.raises(ValueError):
         verify(sample)
 
 

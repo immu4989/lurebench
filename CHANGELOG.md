@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- `stress-review` finds how long reviews can stop at each possible start,
+  with and without additional standby capacity after service resumes.
+
+- `plan-review` computes a minimum-extra-slot schedule for a fixed queue
+  or identifies an interval with more work due than available slots.
+
+- `review-delay` gives the smallest and largest possible counts of on-time
+  reviews from arrivals and closures alone, without assuming queue order.
+
+- Installed profile v2 detects changes to the root distribution's Python
+  requirements, extras and dependencies even when versions agree. Retain
+  v1 evidence for explicit replay with `--legacy-inspect-v1`.
+
+- The new `llamaguard-cpu` extra and explicit `device="cpu"` allow CPU-only
+  Llama Guard evaluation without Accelerate. The adapter requests tensor
+  input from Transformers 5. Upstream loading still requires explicit consent.
+
 - Find commands by task without running them. Root help now includes a
   short guide; `commands --find "audit missed fraud"` and `commands --json`
   support keyword search and a machine-readable local index.

@@ -215,9 +215,13 @@ python -B -I scripts/check_dependency_profile.py --root . \
   --verify "$alert_review_dir/installed-core.json"
 ```
 
-Both commands freshly export the profile offline. The `lure-installed-profile-v1`
-report embeds that profile and records `inspect_sha256`; retain the exact input
-bytes for replay. The installed inventory must match the selected packages
+Both commands freshly export the profile offline. With `--inspect`, the CLI
+writes new reports as `lure-installed-profile-v2` and verifies v2 by default.
+The report retains all v1 fields, including the embedded profile and
+`inspect_sha256`, and adds `project_metadata`. Keep the exact input bytes for
+replay. Without `--inspect`, the dependency profile is unchanged.
+
+The installed inventory must match the selected packages
 **plus the root project's declared name and version**, even for a dependency-free
 core. Unselected bootstrap tools such as pip or setuptools count as unexpected.
 Any editable install (including the root) or direct URL for a non-root package
@@ -230,16 +234,66 @@ the supported inspection contains at most 10,000 installed distributions.
 The result records only URL presence and editable flags, not URL contents,
 metadata paths or package descriptions. Package names can still be sensitive.
 
+**Root metadata (v2).** Even for core, the checker compares the installed
+root's dependency declarations with the full static declarations in
+`pyproject.toml`. The report and CLI summary expose `project_metadata.status`
+and three booleans in `project_metadata.checks`, never raw requirements:
+
+- `requires_python`: the specifiers match `requires-python`. It is not enough
+  for both to allow the current interpreter.
+- `provides_extra`: the root declares each project extra exactly once,
+  including unselected extras, with no additional names.
+- `requires_dist`: the normalized requirements match as a multiset (order
+  does not matter, duplicate counts do). This includes every base dependency
+  and every optional dependency with its `extra == "..."` marker.
+
+For example, omitting `accelerate>=0.26; extra == "llamaguard"` from the
+root's metadata makes `requires_dist` false even if the core inventory matches.
+That declaration does not require installing the extra for core.
+
+The checker uses `packaging==26.3` to normalize package and extra names,
+compare specifier sets and parse markers. It compares marker text after
+normalization, without evaluating it or proving logical equivalence. Missing
+`provides_extra` and `requires_dist` arrays count as `[]`.
+
+This conservative subset supports static registry requirements without
+markers in the source declarations (up to 64 extras and 512 requirements
+in total). Dynamic metadata and direct URL requirements are unsupported.
+Malformed or unsupported evidence can cause drift or a generic error.
+The check does not cover build requirements or transitive package metadata.
+
+`project_metadata.status` is `match` if all three checks pass, `drift` if the
+root is present but any check fails, or `missing` if the root is absent (all
+three checks are false). Metadata drift does not change package `counts` or
+alert evaluation. Check `alerts` and `alert_counts` for affected installed
+versions, including unexpected packages, even when `drift` or `incomplete`
+takes precedence.
+
 Read the first applicable row below. Exact replay returns the same exit code.
-Check `alerts` for installed versions in reported ranges even when drift or
-incomplete evaluation takes precedence.
 
 | Exit | Status | Meaning |
 |---|---|---|
 | 2 | `incomplete` or error | Incomplete profile, any `not_evaluated` alert, invalid input, marker mismatch, export failure or replay mismatch |
-| 1 | `drift` | Any `missing`, `unexpected`, `version_mismatch` or `source_review` count is nonzero |
-| 1 | `affected` | Inventory matches but an installed version matches a supplied alert |
-| 0 | `matches_profile` | Exact match, no source review required and no supplied alert matches |
+| 1 | `drift` | v2 `project_metadata.status` is not `match`, or any `missing`, `unexpected`, `version_mismatch` or `source_review` count is nonzero |
+| 1 | `affected` | No drift, but an installed version matches a supplied alert |
+| 0 | `matches_profile` | No drift and no supplied alert matches an installed version |
+
+**Replay a retained v1 report only.** To reproduce a `lure-installed-profile-v1`
+result without the new metadata checks, reuse the original inputs and extras
+and explicitly add `--legacy-inspect-v1` (core shown):
+
+```sh
+python -B -I scripts/check_dependency_profile.py --root . \
+  --repository immu4989/lurebench --alerts "$alert_review_dir/alerts.json" \
+  --uv "$approved_uv" --inspect "$alert_review_dir/inspect.json" \
+  --legacy-inspect-v1 --verify "$alert_review_dir/installed-core-v1.json"
+```
+
+The flag requires both `--inspect` and `--verify`. Using it with `--out` or
+verifying v1 without it exits 2. The CLI never creates v1 reports or falls
+back to v1 automatically. The Python helper
+`compare_installation(project_raw, profile, inspect_raw, *, legacy=False)`
+defaults to v2; `legacy=True` reproduces v1.
 
 This comparison does not establish artifact authenticity, runtime reachability,
 complete coverage, installation security, model quality or deployment approval.

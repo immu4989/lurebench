@@ -73,7 +73,24 @@ def test_transformers_floor_in_wheel_extras():
             if requirement.name.lower() == expected.name:
                 assert requirement == expected, extra
                 declaring_extras.add(extra)
-    assert declaring_extras == {"binoculars", "llamaguard", "all"}
+    assert declaring_extras == {"binoculars", "llamaguard", "llamaguard-cpu", "all"}
+
+
+def test_llamaguard_cpu_matches_binoculars_without_accelerate():
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    extras = project["optional-dependencies"]
+    pair = ["torch>=2.0", "transformers>=5.25.0"]
+    assert sorted(extras["llamaguard-cpu"]) == sorted(extras["binoculars"]) == pair
+    for extra in ("llamaguard", "all"):
+        assert {*pair, "accelerate>=0.26"} <= set(extras[extra])
+
+    lock = tomllib.loads((ROOT / "uv.lock").read_text())
+    package = next(p for p in lock["package"] if p["name"] == project["name"])
+    assert not package.get("dependencies")
+    locked = package["optional-dependencies"]
+    assert locked["llamaguard-cpu"] == locked["binoculars"] == [
+        {"name": "torch"}, {"name": "transformers"}
+    ]
 
 
 def test_supported_python_baseline_and_ci_agree():

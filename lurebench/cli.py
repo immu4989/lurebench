@@ -689,6 +689,38 @@ def _cmd_audit_splits(args: argparse.Namespace) -> int:
     return int(args.fail_on_leakage and not audit.passed)
 
 
+def _cmd_review_timing(args: argparse.Namespace) -> int:
+    from hashlib import sha256
+
+    from .local_io import read_regular_file
+    from .receipts import loads_strict_json
+    from .review_delay import review_delay
+
+    try:
+        path = Path(args.counts)
+        if any(parent.is_symlink() for parent in path.parents):
+            raise ValueError("unexpected link")
+        raw = read_regular_file(path, maximum=256 * 1024)
+        if args.expected_sha256 is not None and sha256(raw).hexdigest() != args.expected_sha256:
+            raise ValueError("unexpected input")
+        data = loads_strict_json(raw, max_nodes=26_000)
+        if args.command in ("plan-review", "stress-review"):
+            from .review_continuity import review_continuity
+            from .review_plan import plan_review
+
+            result = plan_review(data) if args.command == "plan-review" else review_continuity(data)
+            result["scenario_sha256"] = sha256(raw).hexdigest()
+        else:
+            result = review_delay(data)
+        if read_regular_file(path, maximum=256 * 1024) != raw:
+            raise ValueError("file changed")
+    except (ValueError, OSError):
+        print("! Cannot verify review counts. Check file, digest and periods.", file=sys.stderr)
+        return 2
+    print(json.dumps(result, separators=(",", ":"), allow_nan=False))
+    return 1 if result.get("feasible") is False else 0
+
+
 def _cmd_finite_audit(args: argparse.Namespace) -> int:
     from .finite_audit import audit_bound, clearance_margin, minimum_clean_sample
 
@@ -3175,6 +3207,8 @@ class _SingleReviewValue(argparse.Action):
 
 
 class _CommandParser(argparse.ArgumentParser):
+    _catalog = None
+
     def _assignment_error(self):
         self.exit(2, "lurebench: invalid private label assignment or response arguments; see --help\n")
 
@@ -3186,7 +3220,14 @@ class _CommandParser(argparse.ArgumentParser):
         super().error(self.get_default("_audit_error") or message)
 
     def parse_known_args(self, args=None, namespace=None):
-        if self.get_default("_guide") and args:
+        if args is None:
+            args = sys.argv[1:]
+        # Redact only failed dispatch: a misplaced flag can make its private
+        # value look like a command. Known commands keep their own diagnostics.
+        if self._catalog is not None and args and args[0] not in self._catalog:
+            if len(args) != 1 or args[0] not in ("-h", "--help"):
+                self.exit(2, "lurebench: invalid command or options; see lurebench --help\n")
+        if (self.get_default("_guide") or self.get_default("func") is _cmd_review_timing) and args:
             if any(flag.startswith("-h") or flag == "--help" for flag in args):
                 if len(args) != 1 or args[0] not in ("-h", "--help"):
                     self.error("help must be used alone")
@@ -3219,6 +3260,7 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     sub = Catalog(parser)
+    parser._catalog = sub
     guide = sub.add_parser(
         "commands", allow_abbrev=False, help="search the offline command guide by task",
         description="Find a task offline. Use keywords, not private messages.",
@@ -4531,6 +4573,37 @@ def build_parser() -> argparse.ArgumentParser:
             "Unresolved cases count as possible events. " + sampling
         ),
     )
+    p_delay = sub.add_parser(
+        "review-delay", allow_abbrev=False,
+        help="bound on-time reviews using only arrivals and closures",
+        description=(
+            "Report exact bounds without assuming FIFO. Start at an empty queue. "
+            "Count only arrivals whose deadline has elapsed by the end of the last period. "
+            "A valid report returns zero even for a missed or indeterminate target."
+        ),
+    )
+    p_delay.add_argument("counts", metavar="COUNTS.json", help="lure-review-counts-v1 totals")
+    p_delay.add_argument("--expected-sha256", action=_SingleAuditValue, metavar="HEX",
+                         help="independently approved lowercase digest of the exact file")
+    p_delay.set_defaults(func=_cmd_review_timing,
+                         _audit_error="invalid review-delay arguments; see --help")
+    for name, summary in (
+        ("plan-review", "minimize extra review slots needed to meet every deadline"),
+        ("stress-review", "find the longest safe review outage at each possible start"),
+    ):
+        p_capacity = sub.add_parser(
+            name, allow_abbrev=False, help=summary,
+            description=(
+                f"{summary.capitalize()} for a complete fixed scenario. "
+                "Exit 0: original plan feasible (even with zero outage tolerance). "
+                "Exit 1: overloaded interval. Exit 2: invalid."
+            ),
+        )
+        p_capacity.add_argument("counts", metavar="SCENARIO.json", help="lure-review-capacity-v1")
+        p_capacity.add_argument("--expected-sha256", action=_SingleAuditValue, metavar="HEX",
+                                help="approved lowercase digest of the exact scenario file")
+        p_capacity.set_defaults(func=_cmd_review_timing,
+                                _audit_error=f"invalid {name} arguments; see --help")
     p_routing = sub.add_parser(
         "routing-bounds", allow_abbrev=False,
         help="bound referral recall, false positive rate and precision",

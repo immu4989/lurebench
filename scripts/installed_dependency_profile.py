@@ -1,4 +1,4 @@
-"""Check installed name/version drift, using a freshly reconstructed dependency profile.
+"""Check installed inventory and root declarations against a reconstructed profile.
 
 The pip inspect input is evidence, never code: do not open its paths or URLs.
 Only call this helper with a profile freshly computed by check_dependency_profile.
@@ -33,7 +33,7 @@ def _identity(metadata):
     return name, canonicalize_version(version)
 
 
-def _observed(raw, environment):
+def _observed(raw, environment, root):
     if not isinstance(raw, bytes) or not 1 <= len(raw) <= alerts.MAX_BYTES:
         raise ValueError("inspection input byte limit exceeded")
     report = alerts._json(raw)
@@ -45,6 +45,7 @@ def _observed(raw, environment):
     if not isinstance(items, list) or len(items) > MAX_DISTRIBUTIONS:
         raise ValueError("expected a bounded installed distribution list")
     observed = {}
+    root_metadata = None
     for item in items:
         name, value = _identity(item["metadata"])
         if name in observed:
@@ -61,7 +62,9 @@ def _observed(raw, environment):
                 raise ValueError("invalid editable declaration")
             editable = info.get("editable", False)
         observed[name] = value, editable, "direct_url" in item
-    return pip_version, observed
+        if name == root:
+            root_metadata = item["metadata"]
+    return pip_version, observed, root_metadata
 
 
 def _installed_alerts(comparison, observed):
@@ -84,14 +87,17 @@ def _installed_alerts(comparison, observed):
     return rows
 
 
-def compare_installation(project_raw, profile, inspect_raw):
+def compare_installation(project_raw, profile, inspect_raw, *, legacy=False):
     """Compare the local project plus every selected dependency, without ignore lists."""
     comparison = profile["lock_comparison"]
     if comparison["sources"]["project_sha256"] != alerts._hash(project_raw):
         raise ValueError("profile project mismatch")
-    root, version = _identity(tomllib.loads(project_raw.decode("utf-8"))["project"])
+    if type(legacy) is not bool:
+        raise ValueError("legacy must be boolean")
+    project = tomllib.loads(project_raw.decode("utf-8"))["project"]
+    root, version = _identity(project)
     selected = profile["inventory"]
-    pip_version, observed = _observed(inspect_raw, selected["environment"])
+    pip_version, observed, metadata = _observed(inspect_raw, selected["environment"], root)
     expected = {item["name"]: item["version"] for item in selected["selected_packages"]}
     expected[root] = version
     packages = []
@@ -113,7 +119,7 @@ def compare_installation(project_raw, profile, inspect_raw):
     status = ("incomplete" if profile["status"] == "incomplete" or findings["not_evaluated"]
               else "drift" if counts["match"] != len(packages) or source_review
               else "affected" if findings["affected"] else "matches_profile")
-    return {
+    result = {
         "schema": "lure-installed-profile-v1", "status": status, "profile": profile,
         "inspect_sha256": alerts._hash(inspect_raw), "pip_version": pip_version,
         "packages": packages, "counts": counts, "alerts": rows,
@@ -126,3 +132,17 @@ def compare_installation(project_raw, profile, inspect_raw):
             "no_advisory_refresh_dependency_installation_or_deployment_approval",
         ],
     }
+    if not legacy:
+        spec = importlib.util.spec_from_file_location(
+            "project_metadata", Path(__file__).with_name("project_metadata.py"),
+        )
+        helper = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(helper)
+        result["schema"] = "lure-installed-profile-v2"
+        result["project_metadata"] = helper.compare(project, metadata)
+        result["limitations"].append(
+            "root_dependency_declarations_only_not_build_or_transitive_metadata"
+        )
+        if result["project_metadata"]["status"] != "match" and status != "incomplete":
+            result["status"] = "drift"
+    return result

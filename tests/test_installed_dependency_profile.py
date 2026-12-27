@@ -46,6 +46,15 @@ source = { registry = "https://pypi.org/simple" }
 """
 PRIVATE = "private-inspect-marker"
 URL = f"file:///{PRIVATE}/checkout"
+PLOT_REQUIREMENT = 'chart-lib; extra == "plots"'
+MATCHING_METADATA = {
+    "status": "match",
+    "checks": {"requires_python": True, "provides_extra": True, "requires_dist": True},
+}
+MISSING_METADATA = {
+    "status": "missing",
+    "checks": {"requires_python": False, "provides_extra": False, "requires_dist": False},
+}
 
 
 def alert(number, name, affected):
@@ -91,18 +100,22 @@ def distribution(name, version):
 
 
 def snapshot(expected):
+    project = distribution("Demo_App", "1.0")
+    project["metadata"].update(
+        provides_extra=["plots"], requires_dist=[PLOT_REQUIREMENT, "Base_Lib >= 2"],
+    )
     return {
         "version": "1",
         "pip_version": "25.2",
         "environment": expected["inventory"]["environment"].copy(),
-        "installed": [distribution("Demo_App", "1.0"), distribution("BASE.lib", "2.1.0.0")],
+        "installed": [project, distribution("BASE.lib", "2.1.0.0")],
     }
 
 
-def compare(expected, data):
+def compare(expected, data, *, project=PROJECT, **options):
     raw = data if isinstance(data, bytes) else json.dumps(data).encode()
     installed = profile._sibling("installed_dependency_profile")
-    return installed.compare_installation(PROJECT, expected, raw)
+    return installed.compare_installation(project, expected, raw, **options)
 
 
 def package(name, expected, installed, status, *, editable=False, direct_url=False):
@@ -118,24 +131,41 @@ def finding(number, name, installed, status):
     }
 
 
-def test_private_canonical_report_binds_exact_inspect_bytes(expected, capsys, monkeypatch):
+@pytest.mark.parametrize("legacy", [False, True], ids=["v2", "legacy-v1"])
+def test_private_canonical_report_binds_exact_inspect_bytes(expected, capsys, monkeypatch, legacy):
     def forbidden(*args, **kwargs):
         pytest.fail("retained inspection must not start a subprocess")
 
     monkeypatch.setattr(subprocess, "Popen", forbidden)
     data = snapshot(expected)
+    if legacy:
+        # Replay the original v1 snapshot, which had no dependency metadata.
+        data["installed"][0] = distribution("Demo_App", "1.0")
     data["installed"][0]["direct_url"] = {
         "url": f"file:///{PRIVATE}/demo.whl", "archive_info": {},
     }
     data["installed"][1]["metadata"]["author_email"] = f"{PRIVATE}@example.org"
     raw = json.dumps(data, indent=2).encode()
     original = deepcopy(expected)
-    report = compare(expected, raw)
-    assert report.keys() == {
+    report = compare(expected, raw, legacy=legacy)
+    fields = {
         "schema", "status", "profile", "inspect_sha256", "pip_version", "packages", "counts",
         "alerts", "alert_counts", "limitations",
     }
-    assert report["schema"] == "lure-installed-profile-v1"
+    if legacy:
+        assert report.keys() == fields
+        assert report["schema"] == "lure-installed-profile-v1"
+        assert report["limitations"] == [
+            "supplied_metadata_only_not_proof_of_inventory_completeness_or_origin",
+            "name_version_agreement_not_artifact_identity_or_integrity",
+            "editable_and_nonproject_direct_references_require_source_review",
+            "marker_agreement_not_evidence_of_target_interpreter_or_runtime_reachability",
+            "no_advisory_refresh_dependency_installation_or_deployment_approval",
+        ]
+    else:
+        assert report.keys() == fields | {"project_metadata"}
+        assert report["schema"] == "lure-installed-profile-v2"
+        assert report["project_metadata"] == MATCHING_METADATA
     assert report["status"] == "matches_profile"
     assert report["profile"] == original
     assert report["inspect_sha256"] == hashlib.sha256(raw).hexdigest()
@@ -158,8 +188,8 @@ def test_private_canonical_report_binds_exact_inspect_bytes(expected, capsys, mo
     for topic in ("artifact", "reachability", "deployment"):
         assert any(topic in note for note in report["limitations"])
     assert PRIVATE not in json.dumps(report)
-    assert compare(expected, raw) == report
-    assert compare(expected, raw + b"\n") == {
+    assert compare(expected, raw, legacy=legacy) == report
+    assert compare(expected, raw + b"\n", legacy=legacy) == {
         **report, "inspect_sha256": hashlib.sha256(raw + b"\n").hexdigest(),
     }
     assert capsys.readouterr() == ("", "")
@@ -176,10 +206,11 @@ def test_recheck_observed_versions_even_for_unselected_and_absent_lock_packages(
     data = snapshot(expected)
     data["installed"] = [
         distribution("other_lib", "5.2.0"), distribution("Chart.Lib", "2.0"),
-        distribution("Demo-App", "1"), distribution("base-lib", "1.5.0"),
+        data["installed"][0], distribution("base-lib", "1.5.0"),
     ]
     report = compare(expected, data)
     assert report["status"] == "drift"
+    assert report["project_metadata"] == MATCHING_METADATA
     assert report["packages"] == [
         package("base-lib", "2.1", "1.5", "version_mismatch"),
         package("chart-lib", None, "2", "unexpected"),
@@ -207,6 +238,7 @@ def test_selected_extra_can_match_an_alert_without_drift():
     data["installed"].append(distribution("Chart_Lib", "3.0"))
     report = compare(expected, data)
     assert report["status"] == "affected"
+    assert report["project_metadata"] == MATCHING_METADATA
     assert report["counts"]["match"] == 3
     assert report["alerts"] == [finding(1, "chart-lib", "3", "affected")]
 
@@ -219,6 +251,7 @@ def test_project_and_selected_dependency_are_both_required(expected, index, name
     assert report["status"] == "drift"
     assert report["counts"]["missing"] == 1
     assert package(name, version, None, "missing") in report["packages"]
+    assert report["project_metadata"] == (MISSING_METADATA if index == 0 else MATCHING_METADATA)
     if name == "base-lib":
         assert report["alerts"][0] == finding(1, name, None, "not_installed")
 
@@ -229,7 +262,65 @@ def test_empty_installation_reports_all_expected_packages_missing(expected):
     report = compare(expected, data)
     assert report["status"] == "drift"
     assert report["counts"]["missing"] == 2
+    assert report["project_metadata"] == MISSING_METADATA
     assert report["alert_counts"]["not_installed"] == 2
+
+
+@pytest.mark.parametrize("field,value", [
+    ("requires_python", ">=3.11"),
+    ("provides_extra", None),
+    ("requires_dist", None),
+    ("requires_dist", ["base-lib>=2.1", PLOT_REQUIREMENT]),
+    ("requires_dist", ["base-lib>=2"]),
+    ("requires_dist", ["base-lib>=2", "chart-lib"]),
+    ("requires_dist", ["base-lib>=2", PLOT_REQUIREMENT, PLOT_REQUIREMENT]),
+    ("requires_dist", ["base-lib>=2", PLOT_REQUIREMENT, f"{PRIVATE}>=1"]),
+])
+def test_same_version_stale_project_metadata_is_private_drift(expected, field, value):
+    data = snapshot(expected)
+    metadata = data["installed"][0]["metadata"]
+    if value is None:
+        del metadata[field]
+    else:
+        metadata[field] = value
+    report = compare(expected, data)
+    assert report["status"] == "drift"
+    assert report["counts"]["match"] == 2
+    assert report["project_metadata"] == {
+        "status": "drift", "checks": {**MATCHING_METADATA["checks"], field: False},
+    }
+    assert all(isinstance(value, bool) for value in report["project_metadata"]["checks"].values())
+    assert PRIVATE not in json.dumps(report)
+
+
+@pytest.mark.parametrize("affected,status", [("<3", "drift"), ("<2 || >4", "incomplete")])
+def test_metadata_drift_outranks_affected_but_not_incomplete(affected, status):
+    expected = make_profile(alert(1, "base-lib", affected))
+    data = snapshot(expected)
+    data["installed"][0]["metadata"]["provides_extra"] = ["retired"]
+    report = compare(expected, data)
+    assert report["project_metadata"]["status"] == "drift"
+    assert report["status"] == status
+
+
+@pytest.mark.parametrize("requires_python,match", [("<4, >=3.11", True), (">=3.11", False)])
+def test_python_specifiers_with_no_dependency_or_extra_arrays(requires_python, match):
+    project = b'[project]\nname = "demo-app"\nversion = "1"\nrequires-python = ">=3.11,<4"\n'
+    lock = b'[[package]]\nname = "demo-app"\nversion = "1"\nsource = { editable = "." }\n'
+    expected = profile.profile_report(
+        project, lock, json.dumps([alert(1, "base-lib", "<2")]).encode(), REPOSITORY,
+        extras=[], requirements_raw=b"",
+    )
+    data = snapshot(expected)
+    root = distribution("demo-app", "1")
+    root["metadata"]["requires_python"] = requires_python
+    data["installed"] = [root]
+    report = compare(expected, data, project=project)
+    assert report["status"] == ("matches_profile" if match else "drift")
+    assert report["project_metadata"] == {
+        "status": "match" if match else "drift",
+        "checks": {"requires_python": match, "provides_extra": True, "requires_dist": True},
+    }
 
 
 def test_root_version_mismatch_alone_is_drift(expected):
@@ -289,6 +380,7 @@ def test_incomplete_outranks_drift_and_an_installed_match():
     report = compare(expected, data)
     assert report["status"] == "incomplete"
     assert report["counts"]["missing"] == 1
+    assert report["project_metadata"] == MISSING_METADATA
     assert report["alerts"] == [
         finding(1, "base-lib", "2.1", "affected"),
         finding(2, "base-lib", "2.1", "not_evaluated"),

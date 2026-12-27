@@ -36,7 +36,7 @@ def _check_command_guide(command):
     guide = command(["commands", "--json"], 0)
     names = {row["name"] for row in guide["commands"]}
     if (guide["schema"] != "lure-command-guide-v1" or guide["tool"] != "lurebench"
-            or not {"commands", "referral-shift"} <= names):
+            or not {"commands", "referral-shift", "review-delay"} <= names):
         raise ValueError("installed command guide lost its identity or entries")
     matches = command(["commands", "--find", "audit missed fraud", "--json"], 0)
     found = {row["name"] for row in matches["commands"]}
@@ -669,6 +669,31 @@ def check(root: Path) -> None:
             return json.loads(output.getvalue())
 
         _check_command_guide(command)
+        scenario = work.resolve() / "review-capacity.json"
+        scenario.write_text(json.dumps({
+            "schema": "lure-review-capacity-v1", "within": 1,
+            "periods": [{"arrived": a, "base": b, "standby": s}
+                        for a, b, s in [(2, 0, 2), (2, 2, 0), (0, 0, 0)]],
+        }))
+        slots = command(["plan-review", str(scenario)], 0)
+        if (slots["minimum_added"] != 2 or slots["schedule"][0]["added"] != 2
+                or slots["scenario_sha256"] != hashlib.sha256(scenario.read_bytes()).hexdigest()):
+            raise ValueError("installed planner did not reserve early standby slots")
+        limits = command(["stress-review", str(scenario), "--expected-sha256",
+                          slots["scenario_sha256"]], 0)
+        if (limits["committed"]["max_outage"] != [0, 0, 1]
+                or limits["surge"] != limits["committed"]):
+            raise ValueError("installed outage limits counted standby twice")
+        counts = work.resolve() / "review-counts.json"
+        counts.write_text(json.dumps({
+            "schema": "lure-review-counts-v1", "within": 1, "target_bps": 7500,
+            "periods": [{"arrived": a, "closed": c} for a, c in [(2, 0), (2, 1), (0, 2)]],
+        }))
+        delay = command(["review-delay", str(counts), "--expected-sha256",
+                         hashlib.sha256(counts.read_bytes()).hexdigest()], 0)
+        if (delay["on_time"] != {"low": 1, "high": 3}
+                or delay["target_status"] != "indeterminate"):
+            raise ValueError("installed timeliness audit assumed a queue order")
         size = command(["audit-size", "--population", "1000", "--max-total", "10"], 0)
         if size["minimum_clean_sample"] != 238:
             raise ValueError("installed clean audit planner returned the wrong size")

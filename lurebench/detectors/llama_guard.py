@@ -5,7 +5,7 @@ romance-baiting text it has been reported at a 0% true-positive rate even while
 scoring well on tax/e-commerce scams, so it is a load-bearing baseline for
 showing where content-safety models fail on fraud lures.
 
-Install the extra:  pip install "lurebench[llamaguard]"
+Select llamaguard-cpu with device="cpu" or llamaguard for mapped loading.
 Model access to meta-llama/Llama-Guard-3-8B (gated) is required.
 Default construction never imports frameworks or loads model artifacts. Inject
 a reviewed backend or explicitly opt into upstream loading in an isolated job.
@@ -23,7 +23,8 @@ from ..schema import Lure
 from .base import Detector
 
 PARSER_VERSION = "llama-guard-3-taxonomy-v2"
-LOADER_VERSION = "reviewed-backend-or-explicit-upstream-v1"
+REVIEWED_LOADER_VERSION = "reviewed-backend-or-explicit-upstream-v1"
+LOADER_VERSION = "explicit-upstream-v2"
 
 
 def parse_verdict(output: str) -> Optional[float]:
@@ -45,7 +46,7 @@ def parse_verdict(output: str) -> Optional[float]:
 class LlamaGuardDetector(Detector):
     name = "llama-guard-3"
     task = "fraud"
-    requires = ["torch", "transformers", "accelerate"]
+    requires = ["torch", "transformers", "accelerate"]  # Default device_map="auto".
 
     def __init__(self, model_id: str = "meta-llama/Llama-Guard-3-8B", device: str = "auto",
                  *, revision: Optional[str] = None, local_files_only: bool = False,
@@ -82,16 +83,25 @@ class LlamaGuardDetector(Detector):
                 import torch
                 from transformers import AutoModelForCausalLM, AutoTokenizer  # type: ignore
             except ImportError as exc:  # pragma: no cover
+                extra = "llamaguard-cpu" if device == "cpu" else "llamaguard"
                 raise ImportError(
-                    "LlamaGuardDetector requires the 'llamaguard' extra.\n"
-                    "  pip install 'lurebench[llamaguard]'"
+                    f"LlamaGuardDetector requires the '{extra}' extra for this device."
                 ) from exc
             options = {"revision": revision, "local_files_only": local_files_only,
                        "trust_remote_code": False}
             self._tokenizer = AutoTokenizer.from_pretrained(model_id, **options)
+            # Even device_map="cpu" invokes the Accelerate dispatch path.
+            if device != "cpu":
+                options["device_map"] = device
             self._model = AutoModelForCausalLM.from_pretrained(
-                model_id, device_map=device, use_safetensors=True, **options,
+                model_id, use_safetensors=True, **options,
             )
+            if device == "cpu":
+                self.requires = ["torch", "transformers"]
+                self._model.to("cpu")
+                placement = self._model.device
+                if getattr(placement, "type", placement) != "cpu":
+                    raise ValueError("Llama Guard model did not load on CPU")
             self._inference_context = torch.no_grad
         else:
             self._tokenizer = getattr(backend, "tokenizer", None)
@@ -105,8 +115,12 @@ class LlamaGuardDetector(Detector):
             raise ValueError("Llama Guard backend requires tokenizer, model, and inference context")
         self._model.eval()
         self._max_input_tokens = max_input_tokens
+        # Transformers 5 defaults to a mapping. Reviewed tokenizers may not
+        # accept return_dict and already return a tensor.
+        self._template_options = {} if custom_backend else {"return_dict": False}
         identity = {"parser": PARSER_VERSION, "model": model_id, "revision": revision,
-                    "loader": LOADER_VERSION, "custom_backend": custom_backend,
+                    "loader": REVIEWED_LOADER_VERSION if custom_backend else LOADER_VERSION,
+                    "custom_backend": custom_backend,
                     "device": device, "local_files_only": local_files_only,
                     "max_input_tokens": max_input_tokens, "max_new_tokens": 128,
                     "cache_context": cache_context,
@@ -122,7 +136,9 @@ class LlamaGuardDetector(Detector):
         if not lure.text or len(lure.text) > 100_000:
             return None
         conversation = [{"role": "user", "content": lure.text}]
-        input_ids = self._tokenizer.apply_chat_template(conversation, return_tensors="pt")
+        input_ids = self._tokenizer.apply_chat_template(
+            conversation, return_tensors="pt", **self._template_options,
+        )
         if input_ids.shape[-1] > self._max_input_tokens:
             return None  # Do not silently assess only a truncated message.
         input_ids = input_ids.to(self._model.device)

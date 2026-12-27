@@ -90,8 +90,11 @@ _GROUPS = {
         "audit-margin": "reviewer errors sensitivity sample tolerance false negatives",
         "audit-size": "plan minimum reviews sampling confidence target zero events",
         "plan-referral-shift": "sample size budget policy comparison review capacity",
+        "plan-review": "staffing schedule service backlog timeliness queue delay capacity standby",
         "referral-shift": "compare policy changes baseline candidate false negatives",
+        "review-delay": "audit timeliness deadlines backlog queues service targets wait times",
         "routing-bounds": "queues unrouted missed fraud false alarms negatives sample confidence",
+        "stress-review": "outage continuity deadlines staffing capacity recovery surge standby",
     },
     "Receipts and conformance": {
         "aggregate-receipts": "combine merge results privacy pooled metrics",
