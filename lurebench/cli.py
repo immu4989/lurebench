@@ -689,14 +689,69 @@ def _cmd_audit_splits(args: argparse.Namespace) -> int:
     return int(args.fail_on_leakage and not audit.passed)
 
 
+def _extra_reviews(value: str) -> int:
+    if not value.isascii() or not value.isdecimal():
+        raise ValueError("expected an extra case count")
+    digits = value.lstrip("0") or "0"
+    if len(digits) > 14:
+        raise ValueError("extra case limit exceeded")
+    count = int(digits)
+    if count > 10_000_000_000_000:
+        raise ValueError("extra case limit exceeded")
+    return count
+
+
+def _missed_change(text: str) -> int:
+    import re
+
+    if not re.fullmatch(r"0|-?(?:[1-9][0-9]{0,3}|10000)", text):
+        raise ValueError("expected a signed change from -10000 through 10000")
+    return int(text)
+
+
+def _cmd_payment_exposure(args: argparse.Namespace) -> int:
+    from hashlib import sha256
+
+    from .local_io import read_regular_file
+    from .payment_exposure import payment_exposure
+    from .receipts import _digest, loads_strict_json
+
+    def read_cells():
+        path = Path(args.cells)
+        if any(parent.is_symlink() for parent in path.parents):
+            raise ValueError("unexpected link")
+        return read_regular_file(path, maximum=16 * 1024)
+
+    try:
+        _digest(args.expected_sha256, "expected digest", nullable=True)
+        raw = read_cells()
+        if args.expected_sha256 is not None and sha256(raw).hexdigest() != args.expected_sha256:
+            raise ValueError("unexpected input")
+        # At most 27 cells, each with five scalar fields, plus the envelope.
+        data = loads_strict_json(raw, max_nodes=320)
+        result = payment_exposure(data)
+        if args.missed_change is not None:
+            from .payment_tradeoff import payment_tradeoff
+
+            result["tradeoff"] = payment_tradeoff(data, args.missed_change)
+        if read_cells() != raw:
+            raise ValueError("file changed")
+    except (ValueError, OSError):
+        print("! Cannot verify payment cells. Check file, digest and totals.", file=sys.stderr)
+        return 2
+    print(json.dumps(result, separators=(",", ":"), sort_keys=True, allow_nan=False))
+    return 0
+
+
 def _cmd_review_timing(args: argparse.Namespace) -> int:
     from hashlib import sha256
 
     from .local_io import read_regular_file
-    from .receipts import loads_strict_json
+    from .receipts import _digest, loads_strict_json
     from .review_delay import review_delay
 
     try:
+        _digest(args.expected_sha256, "expected digest", nullable=True)
         path = Path(args.counts)
         if any(parent.is_symlink() for parent in path.parents):
             raise ValueError("unexpected link")
@@ -704,14 +759,26 @@ def _cmd_review_timing(args: argparse.Namespace) -> int:
         if args.expected_sha256 is not None and sha256(raw).hexdigest() != args.expected_sha256:
             raise ValueError("unexpected input")
         data = loads_strict_json(raw, max_nodes=26_000)
-        if args.command in ("plan-review", "stress-review"):
-            from .review_continuity import review_continuity
-            from .review_plan import plan_review
-
-            result = plan_review(data) if args.command == "plan-review" else review_continuity(data)
-            result["scenario_sha256"] = sha256(raw).hexdigest()
-        else:
+        if args.command == "review-delay":
             result = review_delay(data)
+        elif args.command == "review-rollover":
+            from .review_rollover import review_rollover
+
+            result = review_rollover(data)
+        else:
+            from .review_continuity import review_continuity
+            from .review_headroom import review_headroom
+            from .review_plan import plan_review
+            from .review_reserve import reserve_review
+
+            analyze = {
+                "plan-review": plan_review,
+                "stress-review": review_continuity,
+                "review-headroom": review_headroom,
+                "reserve-review": reserve_review,
+            }[args.command]
+            result = analyze(data, args.extra) if args.command == "reserve-review" else analyze(data)
+            result["scenario_sha256"] = sha256(raw).hexdigest()
         if read_regular_file(path, maximum=256 * 1024) != raw:
             raise ValueError("file changed")
     except (ValueError, OSError):
@@ -4573,33 +4640,66 @@ def build_parser() -> argparse.ArgumentParser:
             "Unresolved cases count as possible events. " + sampling
         ),
     )
+    p_payment = sub.add_parser(
+        "payment-exposure", allow_abbrev=False,
+        help="compare missed fraud and benign referrals by payment count and USD face value",
+        description=(
+            "Bound candidate minus baseline on the same payments. Preserve unknown decisions "
+            "and unresolved labels. Face value is not loss, savings or a payment decision."
+        ),
+    )
+    p_payment.add_argument("cells", metavar="CELLS.json", help="lure-payment-cells-v1 totals")
+    p_payment.add_argument("--expected-sha256", action=_SingleAuditValue, metavar="HEX",
+                           help="approved lowercase digest of the exact cells file")
+    p_payment.add_argument("--missed-change", action=_SingleAuditValue, type=_missed_change,
+                           metavar="K", help="also bound face value given exactly K more missed "
+                           "fraud payments (negative for fewer; unknown individual amounts)")
+    p_payment.set_defaults(func=_cmd_payment_exposure,
+                           _audit_error="invalid payment-exposure arguments; see --help")
     p_delay = sub.add_parser(
         "review-delay", allow_abbrev=False,
         help="bound on-time reviews using only arrivals and closures",
         description=(
-            "Report exact bounds without assuming FIFO. Start at an empty queue. "
-            "Count only arrivals whose deadline has elapsed by the end of the last period. "
+            "Report exact bounds without assuming FIFO. Include opening counts if not empty. "
+            "Count only cases whose deadline falls inside the observation window. "
             "A valid report returns zero even for a missed or indeterminate target."
         ),
     )
-    p_delay.add_argument("counts", metavar="COUNTS.json", help="lure-review-counts-v1 totals")
+    p_delay.add_argument("counts", metavar="COUNTS.json",
+                         help="lure-review-counts-v1 or lure-review-window-counts-v1 totals")
     p_delay.add_argument("--expected-sha256", action=_SingleAuditValue, metavar="HEX",
                          help="independently approved lowercase digest of the exact file")
     p_delay.set_defaults(func=_cmd_review_timing,
                          _audit_error="invalid review-delay arguments; see --help")
+    p_rollover = sub.add_parser(
+        "review-rollover", allow_abbrev=False,
+        help="reconcile adjacent windows and count early closures against later deadlines",
+        description="Bound joint timeliness with the opening inventory at the boundary preserved.",
+    )
+    p_rollover.add_argument("counts", metavar="COUNTS.json", help="lure-review-rollover-counts-v1")
+    p_rollover.add_argument("--expected-sha256", action=_SingleAuditValue, metavar="HEX",
+                            help="approved lowercase digest of the exact pair of counts")
+    p_rollover.set_defaults(func=_cmd_review_timing,
+                            _audit_error="invalid review-rollover arguments; see --help")
     for name, summary in (
         ("plan-review", "minimize extra review slots needed to meet every deadline"),
+        ("reserve-review", "minimize fixed standby reservations for uncertain arrivals"),
+        ("review-headroom", "find the largest extra workload guaranteed to meet deadlines"),
         ("stress-review", "find the longest safe review outage at each possible start"),
     ):
         p_capacity = sub.add_parser(
             name, allow_abbrev=False, help=summary,
             description=(
                 f"{summary.capitalize()} for a complete fixed scenario. "
-                "Exit 0: original plan feasible (even with zero outage tolerance). "
+                "Exit 0: requested plan feasible, even with no slack. "
                 "Exit 1: overloaded interval. Exit 2: invalid."
             ),
         )
         p_capacity.add_argument("counts", metavar="SCENARIO.json", help="lure-review-capacity-v1")
+        if name == "reserve-review":
+            p_capacity.add_argument("--extra", action=_SingleAuditValue, required=True,
+                                    type=_extra_reviews, metavar="K",
+                                    help="total extra arrivals to cover across all periods (0–10^13)")
         p_capacity.add_argument("--expected-sha256", action=_SingleAuditValue, metavar="HEX",
                                 help="approved lowercase digest of the exact scenario file")
         p_capacity.set_defaults(func=_cmd_review_timing,

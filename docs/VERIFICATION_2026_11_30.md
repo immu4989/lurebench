@@ -1576,6 +1576,35 @@ not present in the public 0.11.0 producer.
   A small synthetic CPU model exercised loading without Accelerate. No
   production checkpoint or fraud accuracy was evaluated in that check.
 
+## Unexpected arrivals and open-at-start audits
+
+- A FIFO oracle covered 8,191 small and seeded
+  [headroom](REVIEW_HEADROOM.md) scenarios including split arrivals.
+  The [fixed reservation](REVIEW_RESERVE.md) oracle checked 24,564
+  exhaustive combinations. These models differ in when standby can
+  start and whether a slot is paid for even if unused.
+- A separate paired run exercised 2,200 timelines (699,654 periods).
+  LureScope accepted 5,373 optimal plans and 2,200 capacity shortfalls,
+  including 1,416 plans with overlapping deadline windows but disjoint
+  paid intervals. No staff identities or service data were used.
+- The [opening inventory](REVIEW_WINDOW.md) oracle checked 31,959
+  distinct histories representing 153,018 labeled assignments.
+  [Rollover](REVIEW_ROLLOVER.md) checks covered 34,577 feasible pairs
+  and 4,583 impossible pairs, including 1,252 with matching boundary
+  totals. This checks logical consistency, not source completeness.
+
+## Payment referral comparisons
+
+- The [aggregate comparison](PAYMENT_EXPOSURE.md) was checked against
+  assignments on individual synthetic payments across 27 single-payment
+  states and all 729 ordered pairs. Tests retain unchanged decisions,
+  unresolved labels and both directions of change.
+- For the conditional count comparison a separate oracle varied
+  integer amounts as well as outcomes, including all 351 unordered
+  pairs of distinct states in small portfolios. The payment tests
+  passed with warnings treated as errors (589 tests). These are
+  mathematical and implementation checks, not estimates of losses.
+
 ## Remaining external work
 
 Independent external pilot validation and coordinated producer/consumer release

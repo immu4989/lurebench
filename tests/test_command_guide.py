@@ -97,6 +97,7 @@ def test_plain_text_groups_all_and_only_matching_commands(capsys, flags):
         ("disputed labels", "compare-label-sensitivity"),
         ("false alarms", "compare-label-rates"),
         ("referral", "referral-shift"),
+        ("payment dollars", "payment-exposure"),
         ("offline", "commands"),
         ("publish", "publish"),
         ("serve", "permit-serve"),

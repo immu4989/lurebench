@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- `payment-exposure` bounds changes in missed fraud and benign referrals
+  by both payment count and USD face value. It uses aggregate cells and
+  preserves shared, unresolved labels and unknown decisions. Use
+  `--missed-change K` for the possible face values at one net miss count.
+
+- `review-rollover` checks whether adjacent aggregate reports can
+  describe one queue and bounds joint timeliness including early closures.
+
+- `review-delay` accepts opening overdue counts and remaining deadlines.
+  It bounds inherited and total overdue work separately from the target.
+
+- `reserve-review` finds a minimum advance reservation for a chosen
+  extra volume, with a checkable lower bound or overloaded interval.
+
+- `review-headroom` calculates the largest safe increase in review
+  volume for each arrival period and for unknown arrival timing.
+
 - `stress-review` finds how long reviews can stop at each possible start,
   with and without additional standby capacity after service resumes.
 

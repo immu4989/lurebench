@@ -36,7 +36,7 @@ def _check_command_guide(command):
     guide = command(["commands", "--json"], 0)
     names = {row["name"] for row in guide["commands"]}
     if (guide["schema"] != "lure-command-guide-v1" or guide["tool"] != "lurebench"
-            or not {"commands", "referral-shift", "review-delay"} <= names):
+            or not {"commands", "referral-shift", "review-delay", "payment-exposure"} <= names):
         raise ValueError("installed command guide lost its identity or entries")
     matches = command(["commands", "--find", "audit missed fraud", "--json"], 0)
     found = {row["name"] for row in matches["commands"]}
@@ -58,6 +58,39 @@ def _check_shift_plan(command):
                         "sample": 1, "worst_width": 1},
         }:
             raise ValueError("installed referral shift planner lost the capacity-limited width")
+
+
+def _check_payment_exposure(command, work):
+    path = work.resolve() / "payment-cells.json"
+    table = {"schema": "lure-payment-cells-v1", "cells": [
+        {"baseline": "not_referred", "candidate": "referred", "label": "fraud",
+         "payments": 2, "usd_cents": 3000},
+        {"baseline": "referred", "candidate": "not_referred", "label": "fraud",
+         "payments": 1, "usd_cents": 50000},
+    ]}
+    raw = (json.dumps(table, sort_keys=True, separators=(",", ":")) + "\n").encode()
+    path.write_bytes(raw)
+    args = ["payment-exposure", str(path)]
+    report = command([*args, "--expected-sha256", hashlib.sha256(raw).hexdigest(),
+                      "--missed-change", "-1"], 0)
+    change = {"payments": {"low": -1, "high": -1}, "usd_cents": {"low": 47000, "high": 47000}}
+    if (report["schema"] != "lure-payment-exposure-v1"
+            or report["tradeoff"]["basis"] != "cells"
+            or report["tradeoff"]["usd_cents"] != change["usd_cents"]
+            or not report["tradeoff"]["fewer_misses_more_value_possible"]
+            or report["total"] != {"payments": 3, "usd_cents": 53000}
+            or report["change"]["missed_fraud"] != change):
+        raise ValueError("installed payment exposure lost opposite count and face-value changes")
+
+    # The same unresolved payment is missed by both policies or neither, so it cancels.
+    table["cells"].append({"baseline": "not_referred", "candidate": "not_referred",
+                           "label": "unresolved", "payments": 1, "usd_cents": 100})
+    path.write_text(json.dumps(table))
+    uncertain = command(args, 0)
+    if (uncertain["baseline"]["missed_fraud"]["payments"] != {"low": 2, "high": 3}
+            or uncertain["candidate"]["missed_fraud"]["payments"] != {"low": 1, "high": 2}
+            or uncertain["change"]["missed_fraud"] != change):
+        raise ValueError("installed payment exposure lost shared-label cancellation")
 
 
 def _check_private_assignments(command, work, dataset, evidence_path, root):
@@ -684,6 +717,14 @@ def check(root: Path) -> None:
         if (limits["committed"]["max_outage"] != [0, 0, 1]
                 or limits["surge"] != limits["committed"]):
             raise ValueError("installed outage limits counted standby twice")
+        limits = command(["review-headroom", str(scenario), "--expected-sha256",
+                          slots["scenario_sha256"]], 0)
+        if (limits["committed"]["guaranteed_extra"] != 0
+                or limits["surge"]["binding_deadline"] != [2, 2]):
+            raise ValueError("installed headroom ignored a later deadline")
+        reserve = command(["reserve-review", str(scenario), "--extra", "1"], 1)
+        if reserve["feasible"] or reserve["bottleneck"]["shortfall"] != 1:
+            raise ValueError("installed advance reservation lost the shortage")
         counts = work.resolve() / "review-counts.json"
         counts.write_text(json.dumps({
             "schema": "lure-review-counts-v1", "within": 1, "target_bps": 7500,
@@ -694,6 +735,19 @@ def check(root: Path) -> None:
         if (delay["on_time"] != {"low": 1, "high": 3}
                 or delay["target_status"] != "indeterminate"):
             raise ValueError("installed timeliness audit assumed a queue order")
+        boundary = work.resolve() / "boundary.json"
+        pair = {
+            "schema": "lure-review-rollover-counts-v1",
+            "left": {"schema": "lure-review-counts-v1", "within": 1, "target_bps": 10000,
+                     "periods": [{"arrived": 2, "closed": 1}]},
+            "right": {"schema": "lure-review-window-counts-v1", "within": 1, "target_bps": 10000,
+                      "opening_due": [1], "opening_overdue": 0,
+                      "periods": [{"arrived": 0, "closed": 1}]},
+        }
+        boundary.write_text(json.dumps(pair))
+        joint = command(["review-rollover", str(boundary)], 0)
+        if joint["closed_ahead"] != 1 or joint["on_time"] != {"low": 2, "high": 2}:
+            raise ValueError("installed rollover lost an early closure")
         size = command(["audit-size", "--population", "1000", "--max-total", "10"], 0)
         if size["minimum_clean_sample"] != 238:
             raise ValueError("installed clean audit planner returned the wrong size")
@@ -745,6 +799,7 @@ def check(root: Path) -> None:
         }:
             raise ValueError("installed referral shift lost the effect at unchanged workload")
         _check_shift_plan(command)
+        _check_payment_exposure(command, work)
 
         budget = command(["audit-family-budget", "--sites", "3", "--confidence-bps", "8501"], 0)
         if budget != {"sites": 3, "confidence_bps": 8501, "site_confidence_bps": 9501,

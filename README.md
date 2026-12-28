@@ -50,11 +50,16 @@ private data. Use `lurebench commands --json` for the full index.
 |---|---|
 | Compare predictions from your private detector, without sharing messages or calling a provider | [Bring your own predictions — offline tutorial](docs/EXTERNAL_PREDICTIONS.md) **(unreleased)** |
 | Run a baseline benchmark without API keys | [Quickstart](#quickstart) |
+| Could a policy miss fewer fraudulent payments but more dollars in face value? | [Compare two policies using only aggregate cells](docs/PAYMENT_EXPOSURE.md) **(unreleased)** |
 | Plan a random spot check and bound missed fraud in one fixed queue, including unresolved reviews | [Finite-population audit](docs/FINITE_AUDIT.md) **(unreleased)** |
 | Check how many legitimate cases could be referred and how much fraud could be missed | [Referral metrics and an offline worksheet example](docs/ROUTING_BOUNDS.md) **(unreleased)** |
 | Did reviews finish on time? Only have arrivals and closure counts? | [Bound deadline misses without case IDs](docs/REVIEW_DELAY.md) **(unreleased)** |
+| Was work already waiting when the measurement started? | [Separate inherited overdue work from newly missed deadlines](docs/REVIEW_WINDOW.md) **(unreleased)** |
+| Do two reporting periods fit together? | [Check the boundary and restore early completions](docs/REVIEW_ROLLOVER.md) **(unreleased)** |
 | How many extra review slots would meet every deadline? | [Find the minimum or identify an overloaded period](docs/REVIEW_PLAN.md) **(unreleased)** |
 | How long can reviews stop before a deadline slips? | [Compare committed and standby capacity for every outage start](docs/REVIEW_CONTINUITY.md) **(unreleased)** |
+| How many unexpected cases can the queue absorb? | [Find the safe total even if arrival times are unknown](docs/REVIEW_HEADROOM.md) **(unreleased)** |
+| What if staff must be booked before demand is known? | [Reserve the fewest slots for a chosen number of extra cases](docs/REVIEW_RESERVE.md) **(unreleased)** |
 | Compare two policies without relabeling all unchanged cases | [Same queue size, different cases](docs/REFERRAL_SHIFT.md) **(unreleased)** |
 | Budget reviews to meet a precision target even with unresolved cases | [Plan a paired audit](docs/REFERRAL_SHIFT.md#how-much-review-time-should-we-budget) **(unreleased)** |
 | Combine regional audits when offices review different fractions of their queues | [Simultaneous multi-site limits](docs/AUDIT_FAMILY.md) **(unreleased)** |
