@@ -14,6 +14,7 @@ import importlib.abc
 import io
 import json
 import math
+import stat
 import sys
 import tempfile
 from pathlib import Path
@@ -36,7 +37,8 @@ def _check_command_guide(command):
     guide = command(["commands", "--json"], 0)
     names = {row["name"] for row in guide["commands"]}
     if (guide["schema"] != "lure-command-guide-v1" or guide["tool"] != "lurebench"
-            or not {"commands", "referral-shift", "review-delay", "payment-exposure"} <= names):
+            or not {"commands", "referral-shift", "review-delay", "payment-exposure",
+                    "pilot-replication", "pilot-review", "pilot-comparison"} <= names):
         raise ValueError("installed command guide lost its identity or entries")
     matches = command(["commands", "--find", "audit missed fraud", "--json"], 0)
     found = {row["name"] for row in matches["commands"]}
@@ -91,6 +93,389 @@ def _check_payment_exposure(command, work):
             or uncertain["candidate"]["missed_fraud"]["payments"] != {"low": 1, "high": 2}
             or uncertain["change"]["missed_fraud"] != change):
         raise ValueError("installed payment exposure lost shared-label cancellation")
+
+    # The width-two row wins on count. For cents, compare (2000, 2000, 2000)
+    # with (5998, 1, 1), where the second review removes 2 * 500 instead.
+    table["cells"].extend([
+        {"baseline": "not_referred", "candidate": "referred", "label": "unresolved",
+         "payments": 3, "usd_cents": 6000},
+        {"baseline": "unknown", "candidate": "unknown", "label": "fraud",
+         "payments": 1, "usd_cents": 500},
+    ])
+    path.write_text(json.dumps(table))
+    paired = [*args, "--missed-change", "-1"]
+    original = command(paired, 0)
+    with contextlib.redirect_stderr(io.StringIO()) as errors:
+        reviewed = command([*paired, "--review-budget", "2"], 0)
+        burdened = command([*paired, "--review-budget", "2", "--include-burden"], 0)
+    review = {
+        "schema": "lure-payment-review-v1", "basis": "cells",
+        "budget": 2, "informative": 4, "selected": 2,
+        "initial_width": {"payments": 5, "usd_cents": 7000},
+        "best_reduction": {"payments": {"low": 3, "high": 3},
+                           "usd_cents": {"low": 4000, "high": 6998}},
+        "remaining_width": {"payments": {"low": 2, "high": 2},
+                            "usd_cents": {"low": 2, "high": 3000}},
+    }
+    if (errors.getvalue() or path.name in json.dumps(reviewed) or "review" in original
+            or reviewed != {**original, "review": review}):
+        raise ValueError("installed payment review changed aggregate bounds or privacy")
+
+    # At -1 the unknown decisions can offset at most one new fraud referral.
+    # That payment can carry 5998 cents, leaving two one-cent benign referrals.
+    burden = {
+        "schema": "lure-payment-burden-v1", "basis": "cells",
+        "missed_change": -1, "feasible": True,
+        "benign_referred": {"payments": {"low": 2, "high": 3},
+                            "usd_cents": {"low": 2, "high": 6000}},
+    }
+    if "burden" in reviewed or burdened != {**reviewed, "burden": burden}:
+        raise ValueError("installed payment burden changed the aggregate bounds or report")
+
+
+def _check_payment_followup(command, work):
+    # Learning only the baseline halves the width without completing either review.
+    before = {"baseline": "unknown", "candidate": "unknown", "label": "fraud"}
+    after = {**before, "baseline": "referred"}
+    amount = {"payments": 2, "usd_cents": 7000}
+
+    def cells_pin(state):
+        table = {"schema": "lure-payment-cells-v1", "cells": [{**state, **amount}]}
+        raw = (json.dumps(table, sort_keys=True, separators=(",", ":")) + "\n").encode()
+        return hashlib.sha256(raw).hexdigest()
+
+    changes = {"schema": "lure-payment-changes-v1", "budget": 2, "changes": [
+        {"before": before, "after": after, "selected": True, **amount},
+    ]}
+    private_id = "6" * 32  # Only the private filename can contain an ID.
+    path = work.resolve() / f"{private_id}.json"
+    path.touch(mode=0o600, exist_ok=False)
+    raw = json.dumps(changes).encode()
+    path.write_bytes(raw)
+    old_pin, new_pin = cells_pin(before), cells_pin(after)
+    with contextlib.redirect_stderr(io.StringIO()) as errors:
+        report = command(["payment-followup", str(path),
+                          "--expected-sha256", hashlib.sha256(raw).hexdigest(),
+                          "--before-cells-sha256", old_pin, "--after-cells-sha256", new_pin], 0)
+    if errors.getvalue() or private_id in json.dumps(report) or report != {
+        "schema": "lure-payment-followup-v1", "budget": 2, "total": 2,
+        "selected": 2, "completed": 0, "partial": 2, "unchanged": 0,
+        "before_cells_sha256": old_pin, "after_cells_sha256": new_pin,
+        "before": {"payments": {"low": -2, "high": 2}, "usd_cents": {"low": -7000, "high": 7000}},
+        "after": {"payments": {"low": 0, "high": 2}, "usd_cents": {"low": 0, "high": 7000}},
+        "planned_reduction": {"payments": 4, "usd_cents": 14000},
+        "observed_reduction": amount,
+    }:
+        raise ValueError("installed payment follow-up lost partial progress or privacy")
+
+
+def _pilot_io(main, work):
+    def encode(data):
+        return (json.dumps(data, sort_keys=True, separators=(",", ":")) + "\n").encode()
+
+    def pinned(name, data):
+        path = work / name
+        path.touch(mode=0o600, exist_ok=False)
+        raw = encode(data)
+        path.write_bytes(raw)
+        return str(path), hashlib.sha256(raw).hexdigest()
+
+    def invoke(argv):
+        errors = io.StringIO()
+        with io.TextIOWrapper(io.BytesIO(), encoding="utf-8", write_through=True) as output:
+            with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+                status = main(argv)
+            return status, output.buffer.getvalue(), errors.getvalue()
+
+    return encode, pinned, invoke
+
+
+def _check_pilot_replication(main, work):
+    sources = work / "pilot-sources"
+    sources.mkdir(mode=0o700)
+    encode, pinned, invoke = _pilot_io(main, sources)
+
+    def check_private(path, expected, *, maximum=4096):
+        info = path.lstat()
+        if (not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600
+                or info.st_nlink != 1 or info.st_size > maximum):
+            raise ValueError("installed pilot output violated private file requirements")
+        raw = path.read_bytes()
+        if raw != encode(expected):
+            raise ValueError("installed private pilot output lost exact evidence")
+        return raw
+
+    plan, pin = pinned("pilot-plan.json", {
+        "schema": "lure-pilot-replication-plan-v1", "study_id": "a" * 32,
+        "slots": 10, "target_seconds": 60,
+    })
+
+    def record(slot, outcome, elapsed):
+        return {
+            "schema": "lure-pilot-attempt-v1", "plan_sha256": pin, "slot": slot,
+            "outcome": outcome, "elapsed_seconds": elapsed,
+            "manifest_sha256": f"{slot:064x}" if outcome == "verified" else None,
+        }
+
+    def evidence_pin(digests):
+        rows = "".join(f"{slot}:{digests[slot]}\n" for slot in sorted(digests))
+        return hashlib.sha256(rows.encode()).hexdigest()
+
+    # Bind evidence in numeric slot order, then submit in reverse order.
+    attempts, evidence = [], {}
+    for slot, outcome, elapsed in (
+        (1, "setup_failed", 1), (2, "verified", 60), (3, "run_failed", None),
+        (4, "verification_failed", 30), (6, "stopped", None),
+        (8, "verified", 61), (10, "verified", None),
+    ):
+        path, digest = pinned(f"pilot-attempt-{slot}.json", record(slot, outcome, elapsed))
+        attempts.append(["--attempt", path, digest])
+        evidence[slot] = digest
+
+    # Three missing slots can add successes; only timing can change for slot 10.
+    expected = {
+        "schema": "lure-pilot-replication-v1", "plan_sha256": pin,
+        "evidence_sha256": evidence_pin(evidence),
+        "slots": 10, "target_seconds": 60, "reported": 7, "missing": 3,
+        "outcomes": {"verified": 3, "setup_failed": 1, "run_failed": 1,
+                     "verification_failed": 1, "stopped": 1},
+        "verified_timing": {"within_target": 1, "over_target": 1, "unknown": 1},
+        "possible_verified": {"low": 3, "high": 6},
+        "possible_within_target": {"low": 1, "high": 5},
+    }
+    summary, cutoff_pin = pinned("pilot-summary.json", expected)
+    canonical = Path(summary).read_bytes()
+    without_setup = ["pilot-replication", plan, "--expected-sha256", pin]
+    for attempt in reversed(attempts[1:]):
+        without_setup.extend(attempt)
+    args = [*without_setup, *attempts[0]]
+
+    verify = ["--verify", summary]
+    success = (0, canonical, "")
+    if invoke(args) != success or invoke([*args, *verify]) != success:
+        raise ValueError("installed pilot replication lost evidence, bounds or exact replay")
+    rejected = (2, b"", "! Cannot verify pilot replication. Check files and digests.\n")
+    if invoke([*args, *attempts[2]]) != rejected:
+        raise ValueError("installed pilot replication did not privately reject a duplicate slot")
+    if invoke([*args[:-1], "0" * 64]) != rejected:
+        raise ValueError("installed pilot replication did not privately reject a wrong attempt pin")
+    if invoke([*without_setup, *verify]) != rejected:
+        raise ValueError("installed pilot replication did not reject replay without a setup failure")
+
+    # Slot 5 reports a failure; slot 10 supplies only its missing duration.
+    late, late_pin = pinned("pilot-late.json", record(5, "run_failed", None))
+    timed = record(10, "verified", 121)
+    timed_path, timed_pin = pinned("pilot-timed.json", timed)
+    addendum = {
+        "schema": "lure-pilot-addendum-v1", "cutoff_sha256": cutoff_pin, "cutoff": expected,
+        "late_returns": 1, "times_supplied": 1,
+        "supplemented": {
+            **expected, "reported": 8, "missing": 2,
+            "evidence_sha256": evidence_pin({**evidence, 5: late_pin, 10: timed_pin}),
+            "outcomes": {**expected["outcomes"], "run_failed": 2},
+            "verified_timing": {"within_target": 1, "over_target": 2, "unknown": 0},
+            "possible_verified": {"low": 3, "high": 5},
+            "possible_within_target": {"low": 1, "high": 3},
+        },
+    }
+    saved, _ = pinned("pilot-addendum.json", addendum)
+    late_only = [*args, "--cutoff", summary, cutoff_pin, "--supplement", late, late_pin]
+    update = [*late_only, "--supplement", timed_path, timed_pin]
+    updated = (0, encode(addendum), "")
+    if invoke(update) != updated or invoke([*update, "--verify", saved]) != updated:
+        raise ValueError("installed pilot addendum lost cutoff, updated bounds or exact replay")
+    if invoke([*late_only, "--verify", saved]) != rejected:
+        raise ValueError("installed pilot addendum replay missed a withheld duration")
+
+    # No --verify constraint: only the substituted manifest makes this invalid.
+    replacement = pinned("pilot-replacement.json", {**timed, "manifest_sha256": "f" * 64})
+    if invoke([*late_only, "--supplement", *replacement]) != rejected:
+        raise ValueError("installed pilot addendum did not privately reject a replacement manifest")
+
+    # Untimed failures and stops are returns, not requests for a verification time.
+    private = {
+        "schema": "lure-pilot-followup-v1", "plan_sha256": pin,
+        "evidence_sha256": expected["evidence_sha256"],
+        "missing_slots": [5, 7, 9], "untimed_verified_slots": [10],
+    }
+    followup = work / "pilot-followup.json"
+    write = ["--followup-out", str(followup)]
+    replay = ["--verify-followup", str(followup)]
+    if invoke([*without_setup, *verify, *write]) != rejected or followup.exists():
+        raise ValueError("installed pilot released follow-up despite a summary mismatch")
+    if invoke([*args, *verify, *write]) != success:
+        raise ValueError("installed pilot follow-up changed the aggregate output")
+    check_private(followup, private)
+    if invoke([*args, *replay]) != success or invoke([*args, *verify, *replay]) != success:
+        raise ValueError("installed pilot follow-up did not replay the unchanged summary")
+    if invoke([*without_setup, *replay]) != rejected:
+        raise ValueError("installed pilot follow-up missed a withheld setup failure")
+    if invoke([*without_setup, *write]) != rejected:
+        raise ValueError("installed pilot allowed replacement of a private follow-up")
+    check_private(followup, private)
+
+    # Without a saved reference, withholding the failure makes slot 1 missing.
+    withheld = work / "pilot-withheld.json"
+    fewer = {
+        **expected, "reported": 6, "missing": 4,
+        "evidence_sha256": evidence_pin({s: d for s, d in evidence.items() if s != 1}),
+        "outcomes": {**expected["outcomes"], "setup_failed": 0},
+        "possible_verified": {"low": 3, "high": 7},
+        "possible_within_target": {"low": 1, "high": 6},
+    }
+    if invoke([*without_setup, "--followup-out", str(withheld)]) != (0, encode(fewer), ""):
+        raise ValueError("installed pilot did not widen bounds for a withheld setup failure")
+    check_private(withheld, {
+        **private, "evidence_sha256": fewer["evidence_sha256"], "missing_slots": [1, 5, 7, 9],
+    })
+
+    # A matching summary cannot excuse swapped membership or even a missing final LF.
+    changed, _ = pinned("pilot-mismatch.json", {
+        **private, "missing_slots": [5, 7, 10], "untimed_verified_slots": [9],
+    })
+    if invoke([*args, *verify, "--verify-followup", changed]) != rejected:
+        raise ValueError("installed pilot accepted different slots with the same counts")
+    Path(changed).write_bytes(encode(private).removesuffix(b"\n"))
+    if invoke([*args, "--verify-followup", changed]) != rejected:
+        raise ValueError("installed pilot accepted noncanonical private follow-up bytes")
+
+    def export_review(name, argv, result, supplements=()):
+        review = sources / "review.json"
+        if invoke([*argv, "--review-out", str(review)]) != result:
+            raise ValueError("installed pilot review export changed the public report")
+        raw = check_private(review, {
+            "schema": "lure-pilot-review-v1", "plan": Path(plan).read_bytes().decode(),
+            "attempts": [Path(path).read_bytes().decode() for _, path, _ in attempts],
+            "cutoff": canonical.decode() if supplements else None,
+            "supplements": [Path(path).read_bytes().decode() for path in supplements],
+            "report": result[1].decode(),
+        }, maximum=4 * 1024 * 1024)
+        digest = hashlib.sha256(raw).hexdigest()
+        return str(review.rename(work / name)), digest
+
+    # Pin the desk's source rows before review assembly, in a different supplement order.
+    _, pin_intake, _ = _pilot_io(main, work)
+    intake = {
+        "schema": "lure-pilot-intake-v1", "plan_sha256": pin,
+        "attempts": [{"slot": s, "attempt_sha256": d} for s, d in evidence.items()],
+        "supplements": [{"slot": 10, "attempt_sha256": timed_pin},
+                        {"slot": 5, "attempt_sha256": late_pin}],
+    }
+    complete = pin_intake("intake.json", intake)
+    omitted = pin_intake("omitted.json", {**intake, "attempts": intake["attempts"][1:]})
+    original, original_pin = export_review("original.json", args, success)
+    revised, revised_pin = export_review("revised.json", [*update, "--verify", saved],
+                                         updated, (late, timed_path))
+    sources.rename(work / "offline")
+    for path, digest, result in ((original, original_pin, success), (revised, revised_pin, updated)):
+        if invoke(["pilot-review", path, "--expected-sha256", digest]) != result:
+            raise ValueError("installed pilot review did not replay without the sources")
+    review_error = (2, b"", "! Cannot verify pilot review. Check file and digest.\n")
+    if invoke(["pilot-review", revised, "--expected-sha256", original_pin]) != review_error:
+        raise ValueError("installed pilot review did not privately reject a stale pin")
+    reconcile = ["pilot-review", revised, "--expected-sha256", revised_pin, "--intake"]
+    matched = {
+        "schema": "lure-pilot-intake-check-v1", "matched": True,
+        "attempts": 7, "supplements": 2, "report": addendum,
+    }
+    if invoke([*reconcile, *complete]) != (0, encode(matched), ""):
+        raise ValueError("installed pilot review did not match the source register")
+    if invoke([*reconcile, *omitted]) != review_error:
+        raise ValueError("installed pilot review did not privately reject an omitted setup failure")
+
+
+def _check_pilot_comparison(main, work):
+    encode, pinned, invoke = _pilot_io(main, work)
+    plan = {"schema": "lure-pilot-replication-plan-v1", "slots": 6, "target_seconds": 60}
+    baseline, a_pin = pinned("baseline.json", {**plan, "study_id": "a" * 32})
+    candidate, b_pin = pinned("candidate.json", {**plan, "study_id": "b" * 32})
+    # In baseline order, candidate slots are 2, 3, 4, 5, 6, 1. Equal-slot
+    # matching would turn the first loss and first gain into both and neither.
+    pairing, pin = pinned("pairing.json", {
+        "schema": "lure-pilot-pairing-v1",
+        "baseline_plan_sha256": a_pin, "candidate_plan_sha256": b_pin,
+        "baseline_revision_sha256": "c" * 64, "candidate_revision_sha256": "d" * 64,
+        "pairs": [
+            {"baseline_slot": a, "candidate_slot": b, "first": first}
+            for a, b, first in (
+                (4, 5, "candidate"), (1, 2, "baseline"), (3, 4, "baseline"),
+                (6, 1, "baseline"), (5, 6, "candidate"), (2, 3, "baseline"),
+            )
+        ],
+    })
+    args = ["pilot-comparison", pairing, "--expected-sha256", pin,
+            "--baseline-plan", baseline, "--candidate-plan", candidate]
+
+    def attempts(arm, plan_pin, rows):
+        evidence = hashlib.sha256()
+        for slot, outcome, elapsed, manifest in rows:
+            path, digest = pinned(f"{arm}-{slot}.json", {
+                "schema": "lure-pilot-attempt-v1", "plan_sha256": plan_pin, "slot": slot,
+                "outcome": outcome, "elapsed_seconds": elapsed, "manifest_sha256": manifest,
+            })
+            args.extend([f"--{arm}-attempt", path, digest])
+            evidence.update(f"{slot}:{digest}\n".encode())
+        return evidence.hexdigest()
+
+    a_evidence = attempts("baseline", a_pin, (
+        (1, "verified", 60, "1" * 64), (2, "setup_failed", 5, None),
+        (3, "run_failed", None, None), (4, "verified", 55, "4" * 64),
+        (5, "verified", 45, "5" * 64), (6, "verified", None, "6" * 64),
+    ))
+    b_evidence = attempts("candidate", b_pin, (
+        (1, "verified", 40, "7" * 64), (2, "verification_failed", 3, None),
+        (3, "verified", 55, "8" * 64), (4, "verified", 60, "9" * 64),
+    ))
+    common = {"schema": "lure-pilot-replication-v1", "slots": 6, "target_seconds": 60}
+    expected = {
+        "schema": "lure-pilot-comparison-v1", "pairing_sha256": pin,
+        "slots": 6, "target_seconds": 60, "planned_first": {"baseline": 4, "candidate": 2},
+        "baseline": {
+            **common, "plan_sha256": a_pin, "evidence_sha256": a_evidence,
+            "reported": 6, "missing": 0,
+            "outcomes": {"verified": 4, "setup_failed": 1, "run_failed": 1,
+                         "verification_failed": 0, "stopped": 0},
+            "verified_timing": {"within_target": 3, "over_target": 0, "unknown": 1},
+            "possible_verified": {"low": 4, "high": 4},
+            "possible_within_target": {"low": 3, "high": 4},
+        },
+        "candidate": {
+            **common, "plan_sha256": b_pin, "evidence_sha256": b_evidence,
+            "reported": 4, "missing": 2,
+            "outcomes": {"verified": 3, "setup_failed": 0, "run_failed": 0,
+                         "verification_failed": 1, "stopped": 0},
+            "verified_timing": {"within_target": 3, "over_target": 0, "unknown": 0},
+            "possible_verified": {"low": 3, "high": 5},
+            "possible_within_target": {"low": 3, "high": 5},
+        },
+        "verified": {
+            "gains": {"low": 2, "high": 2}, "losses": {"low": 1, "high": 3},
+            "change": {"low": -1, "high": 1}, "both": 1, "neither": 0, "unresolved": 2,
+        },
+        "within_target": {
+            "gains": {"low": 2, "high": 3}, "losses": {"low": 1, "high": 3},
+            "change": {"low": -1, "high": 2}, "both": 0, "neither": 0, "unresolved": 3,
+        },
+    }
+    summary, _ = pinned("comparison.json", expected)
+    verify = ["--verify", summary]
+    success = (0, encode(expected), "")
+    if invoke(args) != success or invoke([*args, *verify]) != success:
+        raise ValueError("installed pilot comparison lost matched bounds or exact replay")
+    rejected = (2, b"", "! Cannot verify pilot comparison. Check files and digests.\n")
+    if invoke([*args[:-3], *verify]) != rejected:
+        raise ValueError("installed pilot comparison replay missed a withheld candidate return")
+    Path(summary).write_bytes(encode(expected).removesuffix(b"\n"))
+    if invoke([*args, *verify]) != rejected:
+        raise ValueError("installed pilot comparison accepted noncanonical summary bytes")
+
+    # Replace (not duplicate) the last return, with a valid pin and no replay
+    # constraint. Only the manifest shared with baseline slot 1 is invalid.
+    reused = pinned("reused.json", {
+        **json.loads(Path(args[-2]).read_bytes()), "manifest_sha256": "1" * 64,
+    })
+    if invoke([*args[:-2], *reused]) != rejected:
+        raise ValueError("installed pilot comparison did not privately reject a reused manifest")
 
 
 def _check_private_assignments(command, work, dataset, evidence_path, root):
@@ -800,6 +1185,11 @@ def check(root: Path) -> None:
             raise ValueError("installed referral shift lost the effect at unchanged workload")
         _check_shift_plan(command)
         _check_payment_exposure(command, work)
+        _check_payment_followup(command, work)
+        # Later checks compare the flat work directory byte-for-byte.
+        with tempfile.TemporaryDirectory(dir=work) as private:
+            _check_pilot_replication(main, Path(private).resolve())
+            _check_pilot_comparison(main, Path(private).resolve())
 
         budget = command(["audit-family-budget", "--sites", "3", "--confidence-bps", "8501"], 0)
         if budget != {"sites": 3, "confidence_bps": 8501, "site_confidence_bps": 9501,

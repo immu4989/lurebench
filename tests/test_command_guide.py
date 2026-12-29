@@ -64,6 +64,14 @@ def test_json_indexes_every_top_level_command_once(capsys):
     assert names == _command_names(cli.build_parser())
 
 
+def test_pilot_commands_are_listed_together_in_order(capsys):
+    rows = _rows(_run(capsys, "commands", "--find", "pilot", "--json"))
+    assert [row["name"] for row in rows] == [
+        "pilot-comparison", "pilot-replication", "pilot-review",
+    ]
+    assert all(row["group"] == "Receipts and conformance" for row in rows)
+
+
 @pytest.mark.parametrize("flags", [(), ("--find", "ReFeRrAl")])
 def test_plain_text_groups_all_and_only_matching_commands(capsys, flags):
     raw = _run(capsys, "commands", *flags, "--json")
@@ -98,6 +106,18 @@ def test_plain_text_groups_all_and_only_matching_commands(capsys, flags):
         ("false alarms", "compare-label-rates"),
         ("referral", "referral-shift"),
         ("payment dollars", "payment-exposure"),
+        ("payment review budget", "payment-exposure"),
+        ("payment burden", "payment-exposure"),
+        ("payment partial", "payment-followup"),
+        ("pilot missing", "pilot-replication"),
+        ("pilot followup", "pilot-replication"),
+        ("late returns", "pilot-replication"),
+        ("pilot revisions", "pilot-comparison"),
+        ("pilot review", "pilot-review"),
+        ("pilot intake", "pilot-review"),
+        ("intake register", "pilot-review"),
+        ("private single-file handoff", "pilot-review"),
+        ("replay pilot addendum", "pilot-review"),
         ("offline", "commands"),
         ("publish", "publish"),
         ("serve", "permit-serve"),

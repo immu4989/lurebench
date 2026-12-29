@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+- [`pilot-review`](docs/PILOT_REVIEW.md) replays a pinned private file
+  exported with `pilot-replication --review-out`. Reviewers need no per-slot
+  filenames, original working directory or network connection. Optionally
+  [check an independent intake register](docs/PILOT_INTAKE.md) to detect a
+  return that never made it into an otherwise consistent handoff.
+
+- [`pilot-comparison`](docs/PILOT_COMPARISON.md) compares verification and
+  deadline outcomes across two explicitly matched rosters. Each arm keeps
+  every assigned slot. Shared verified manifests are rejected.
+
+- [`pilot-replication`](docs/PILOT_REPLICATION.md) summarizes a preassigned
+  roster of synthetic pilot attempts and replays the exact summary. Missing
+  reports and unknown times widen the bounds instead of disappearing.
+  Optional `--followup-out` and `--verify-followup` reconcile those two
+  groups by slot without adding slot numbers to the aggregate.
+  Use `--cutoff` and `--supplement` to show what late evidence resolved
+  while retaining the original report and rejecting substitutions.
+
+- [`payment-exposure --missed-change K --include-burden`](docs/PAYMENT_BURDEN.md)
+  bounds changes in legitimate referral count and associated face value
+  for a given change in missed fraud. Default reports remain unchanged.
+
+- [`payment-followup`](docs/PAYMENT_FOLLOWUP.md) checks whether the
+  planned reviews narrowed uncertainty, separating partial responses
+  from complete and unchanged records.
+
+- [Check a payment review budget](docs/PAYMENT_REVIEW.md) with
+  `payment-exposure --review-budget K`. Grouped totals give exact count
+  reductions and sharp bounds on the best face-value reduction.
+
 - The offline dependency reviewer now accepts `--inspect` with
   [`--check-closure`](docs/DEPENDENCY_CLOSURE.md) to check transitive
   requirements, extras and Python compatibility. The default installed

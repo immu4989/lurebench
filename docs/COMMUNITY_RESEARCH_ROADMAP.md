@@ -68,6 +68,34 @@ evaluation handoff; it does not redact messages, prevent contamination, prove
 recipient independence or provide a sequestered testbed. Independent, consented
 field evaluation remains the adoption milestone.
 
+For a first rehearsal, [count the entire planned pilot roster](PILOT_REPLICATION.md)
+before interpreting completion time. The [Census Bureau's discussion of
+nonresponse](https://www.census.gov/programs-surveys/acs/methodology/sample-size-and-data-quality/response-rates-definitions.html)
+illustrates the risk of drawing conclusions from respondents alone. Our
+unreleased tool uses finite counts, not survey weights. Four slots with two
+verifications, one setup failure and one missing report allow 2–3 successful
+verifications. Withholding the failure raises the returned-only fraction
+from 2/3 to 2/2, but the defensible range widens to 2–4 of four; the confirmed
+count did not improve. Synthetic rehearsal is not independent participation.
+
+The coordinator can reconcile missing slot numbers and unknown verification
+times privately. This addresses a narrow part of [GAO's data reliability
+checks, Appendix III](https://www.gao.gov/assets/gao-20-283g.pdf#page=49):
+check for absent records and repeated identifiers. It does not verify who
+was assigned a slot or whether an unreported attempt occurred.
+
+**Next independent test:** can an evaluator distinguish a late report from
+a replaced failure in five minutes? Give them two synthetic updates with
+identical counts: in one, a missing slot verifies; in the other, an original
+failure becomes a success and the missing slot reports that failure instead.
+Compare manual review with `pilot-replication --cutoff` on fresh examples,
+alternating the order. Record both decisions, elapsed time and any abandoned
+reviews. A faster review that accepts a substitution fails the test. Keeping
+the original and the update separate follows the distinction between new
+information and error correction in the
+[ONS revisions policy](https://www.ons.gov.uk/methodology/methodologytopicsandstatisticalconcepts/revisions/guidetostatisticalrevisions).
+This is a proposed usability test, not a measured benefit.
+
 Government and procurement teams can use private evidence to compare candidate
 systems; vendors can reproduce regressions; researchers can inspect assumptions;
 small organizations can start without cloud accounts. Those are intended use

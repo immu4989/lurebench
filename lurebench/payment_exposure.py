@@ -45,6 +45,23 @@ def _completions(cell: dict):
     )
 
 
+def _miss_interval(cell: dict) -> tuple[int, int]:
+    changes = [fraud * (before - after) for before, after, fraud in _completions(cell)]
+    return min(changes), max(changes)
+
+
+def _concentrated_amounts(n: int, total: int):
+    """Yield (amount, multiplicity) at the most unequal permitted split."""
+    full, residual = divmod(total - n, _MAX_CENTS - 1)
+    if full:
+        yield _MAX_CENTS, full
+    if residual:
+        yield 1 + residual, 1
+    ones = n - full - bool(residual)
+    if ones:
+        yield 1, ones
+
+
 def _outcomes(cell: dict):
     """At most eight completions per cell. Both policies see the SAME label."""
     for before, after, fraud in _completions(cell):

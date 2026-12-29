@@ -2,7 +2,7 @@
 
 from collections import Counter
 
-from .payment_exposure import _MAX_CENTS, _completions, _validate
+from .payment_exposure import _concentrated_amounts, _miss_interval, _validate
 
 
 def _steps(cells: list[dict]) -> tuple[int, int, Counter]:
@@ -18,17 +18,13 @@ def _steps(cells: list[dict]) -> tuple[int, int, Counter]:
     start_count = start_value = 0
     steps = Counter()
     for cell in cells:
-        changes = [f * (b - c) for b, c, f in _completions(cell)]
-        base = min(changes)
-        width = max(changes) - base
+        base, high = _miss_interval(cell)
+        width = high - base
         n, total = cell["payments"], cell["usd_cents"]
         start_count += base * n
         start_value += base * total
-        full, residual = divmod(total - n, _MAX_CENTS - 1)
-        steps[_MAX_CENTS] += width * full
-        if residual:
-            steps[1 + residual] += width
-        steps[1] += width * (n - full - int(residual != 0))
+        for price, length in _concentrated_amounts(n, total):
+            steps[price] += width * length
     return start_count, start_value, steps
 
 

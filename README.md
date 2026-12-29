@@ -50,7 +50,11 @@ private data. Use `lurebench commands --json` for the full index.
 |---|---|
 | Compare predictions from your private detector, without sharing messages or calling a provider | [Bring your own predictions — offline tutorial](docs/EXTERNAL_PREDICTIONS.md) **(unreleased)** |
 | Run a baseline benchmark without API keys | [Quickstart](#quickstart) |
-| Could a policy miss fewer fraudulent payments but more dollars in face value? | [Compare two policies using only aggregate cells](docs/PAYMENT_EXPOSURE.md) **(unreleased)** |
+| Could a policy miss fewer fraudulent payments but affect more legitimate ones? | Compare [counts and face value](docs/PAYMENT_EXPOSURE.md) and [legitimate referrals at a fixed miss count](docs/PAYMENT_BURDEN.md) **(unreleased)** |
+| How much did the review resolve? | [Estimate the benefit of a fixed budget](docs/PAYMENT_REVIEW.md), then [check outcomes without payment IDs](docs/PAYMENT_FOLLOWUP.md) **(unreleased)** |
+| Which pilot reports or timings are missing? | [Count every planned attempt and make a private follow-up list](docs/PILOT_REPLICATION.md), keeping failures in the denominator **(unreleased)** |
+| Can a second reviewer catch an omitted failure? | [Try one offline command](docs/PILOT_REVIEW.md#try-it-now-without-preparing-any-files) to replay a private handoff and [check it against intake](docs/PILOT_INTAKE.md) **(unreleased)** |
+| Was the new version easier to verify? | [Match the same assignments across two revisions](docs/PILOT_COMPARISON.md) and count gains, regressions and unknowns separately **(unreleased)** |
 | Plan a random spot check and bound missed fraud in one fixed queue, including unresolved reviews | [Finite-population audit](docs/FINITE_AUDIT.md) **(unreleased)** |
 | Check how many legitimate cases could be referred and how much fraud could be missed | [Referral metrics and an offline worksheet example](docs/ROUTING_BOUNDS.md) **(unreleased)** |
 | Did reviews finish on time? Only have arrivals and closure counts? | [Bound deadline misses without case IDs](docs/REVIEW_DELAY.md) **(unreleased)** |

@@ -709,22 +709,32 @@ def _missed_change(text: str) -> int:
     return int(text)
 
 
+def _review_budget(text: str) -> int:
+    import re
+
+    if not re.fullmatch(r"0|[1-9][0-9]{0,3}|10000", text):
+        raise ValueError("expected a review budget from 0 through 10000")
+    return int(text)
+
+
+def _read_payment_file(filename: str, *, maximum: int) -> bytes:
+    from .local_io import read_regular_file
+
+    path = Path(filename)
+    if any(parent.is_symlink() for parent in path.parents):
+        raise ValueError("unexpected link")
+    return read_regular_file(path, maximum=maximum)
+
+
 def _cmd_payment_exposure(args: argparse.Namespace) -> int:
     from hashlib import sha256
 
-    from .local_io import read_regular_file
     from .payment_exposure import payment_exposure
     from .receipts import _digest, loads_strict_json
 
-    def read_cells():
-        path = Path(args.cells)
-        if any(parent.is_symlink() for parent in path.parents):
-            raise ValueError("unexpected link")
-        return read_regular_file(path, maximum=16 * 1024)
-
     try:
         _digest(args.expected_sha256, "expected digest", nullable=True)
-        raw = read_cells()
+        raw = _read_payment_file(args.cells, maximum=16 * 1024)
         if args.expected_sha256 is not None and sha256(raw).hexdigest() != args.expected_sha256:
             raise ValueError("unexpected input")
         # At most 27 cells, each with five scalar fields, plus the envelope.
@@ -734,13 +744,208 @@ def _cmd_payment_exposure(args: argparse.Namespace) -> int:
             from .payment_tradeoff import payment_tradeoff
 
             result["tradeoff"] = payment_tradeoff(data, args.missed_change)
-        if read_cells() != raw:
+            if args.include_burden:
+                from .payment_burden import payment_burden
+
+                result["burden"] = payment_burden(data, args.missed_change)
+        if args.review_budget is not None:
+            from .payment_review import payment_review
+
+            result["review"] = payment_review(data, args.review_budget)
+        if _read_payment_file(args.cells, maximum=16 * 1024) != raw:
             raise ValueError("file changed")
     except (ValueError, OSError):
         print("! Cannot verify payment cells. Check file, digest and totals.", file=sys.stderr)
         return 2
     print(json.dumps(result, separators=(",", ":"), sort_keys=True, allow_nan=False))
     return 0
+
+
+def _cmd_payment_followup(args: argparse.Namespace) -> int:
+    from hashlib import sha256
+
+    from .payment_followup import payment_followup
+    from .receipts import _digest, loads_strict_json
+
+    try:
+        _digest(args.expected_sha256, "expected digest")
+        _digest(args.before_cells_sha256, "before cells digest")
+        _digest(args.after_cells_sha256, "after cells digest")
+        raw = _read_payment_file(args.changes, maximum=64 * 1024)
+        if sha256(raw).hexdigest() != args.expected_sha256:
+            raise ValueError("unexpected input")
+        # Seven envelope nodes, 23 per row. Each field has five possible
+        # transitions if selected, or three fixed values if unselected.
+        data = loads_strict_json(raw, max_nodes=7 + 23 * (5**3 + 3**3))
+        result = payment_followup(data)
+        if (result.get("before_cells_sha256") != args.before_cells_sha256
+                or result.get("after_cells_sha256") != args.after_cells_sha256):
+            raise ValueError("unexpected payment cells")
+        payload = json.dumps(result, separators=(",", ":"), sort_keys=True, allow_nan=False)
+        if _read_payment_file(args.changes, maximum=64 * 1024) != raw:
+            raise ValueError("file changed")
+    except (ValueError, OSError):
+        print("! Cannot verify payment changes. Check file, digests and totals.", file=sys.stderr)
+        return 2
+    print(payload)
+    return 0
+
+
+def _encode_pilot_json(document: dict) -> bytes:
+    encoded = (json.dumps(document, separators=(",", ":"), sort_keys=True,
+                          allow_nan=False) + "\n").encode("utf-8")
+    if len(encoded) > 4096:
+        raise ValueError("oversized pilot report")
+    return encoded
+
+
+class _PilotSources:
+    """Retain every bounded input for a final byte check before publication."""
+
+    def __init__(self):
+        self._files: list[tuple[str, bytes, int]] = []
+
+    def read(self, filename: str, pin: str | None = None, *, maximum: int = 4096) -> bytes:
+        from hashlib import sha256
+
+        raw = _read_payment_file(filename, maximum=maximum)
+        if pin is not None and sha256(raw).hexdigest() != pin:
+            raise ValueError("unexpected input")
+        self._files.append((filename, raw, maximum))
+        return raw
+
+    def attempts(self, pairs) -> list[tuple[bytes, str]]:
+        return [(self.read(path, pin), pin) for path, pin in pairs]
+
+    def confirm(self, result: dict, summary: bytes | None) -> bytes:
+        encoded = _encode_pilot_json(result)
+        if summary is not None and summary != encoded:
+            raise ValueError("invalid summary")
+        for filename, raw, maximum in self._files:
+            if _read_payment_file(filename, maximum=maximum) != raw:
+                raise ValueError("file changed")
+        return encoded
+
+
+def _write_pilot_summary(encoded: bytes) -> int:
+    from contextlib import suppress
+
+    try:
+        if hasattr(sys.stdout, "buffer"):
+            written = sys.stdout.buffer.write(encoded)
+        else:
+            written = sys.stdout.write(encoded.decode("ascii"))
+        if written != len(encoded):
+            raise OSError("incomplete summary")
+        sys.stdout.flush()
+    except Exception:
+        # Do not let Python retry a failed buffered flush at shutdown, leaking
+        # an exception and changing exit 2 to 120. Leave caller-owned streams alone.
+        if sys.stdout is sys.__stdout__ and sys.stdout is not None:
+            with suppress(OSError, ValueError):
+                sys.stdout.close()
+        print("! Cannot write pilot summary.", file=sys.stderr)
+        return 2
+    return 0
+
+
+def _cmd_pilot_replication(args: argparse.Namespace) -> int:
+    from .pilot_followup_io import publish_followup, verify_followup
+    from .pilot_replication import replication_accounting, replication_report
+
+    sources = _PilotSources()
+    try:
+        plan = sources.read(args.plan, args.expected_sha256)
+        attempts = sources.attempts(args.attempt)
+        summary = sources.read(args.verify) if args.verify is not None else None
+        cutoff = cutoff_pin = supplements = None
+        if args.cutoff is not None:
+            from .pilot_replication import addendum_report
+
+            cutoff_path, cutoff_pin = args.cutoff
+            cutoff = sources.read(cutoff_path, cutoff_pin)
+            supplements = sources.attempts(args.supplement)
+            result = addendum_report(
+                plan, args.expected_sha256, attempts, cutoff, cutoff_pin, supplements,
+            )
+        elif args.followup_out is not None or args.verify_followup is not None:
+            result, private = replication_accounting(plan, args.expected_sha256, attempts)
+            sidecar = _encode_pilot_json(private)
+            if args.verify_followup is not None:
+                verify_followup(args.verify_followup, sidecar)
+        else:
+            result = replication_report(plan, args.expected_sha256, attempts)
+        if args.review_out is not None:
+            from .pilot_followup_io import publish_review, read_review
+            from .pilot_review import make_review
+
+            review = make_review(
+                plan, args.expected_sha256, attempts, cutoff_raw=cutoff,
+                cutoff_sha256=cutoff_pin, supplements=supplements,
+            )
+        encoded = sources.confirm(result, summary)
+        if args.verify_followup is not None:
+            verify_followup(args.verify_followup, sidecar)
+        if args.followup_out is not None:
+            publish_followup(args.followup_out, sidecar)
+        if args.review_out is not None:
+            publish_review(args.review_out, review)
+            if read_review(args.review_out) != review:
+                raise ValueError("review changed")
+    except Exception:  # Keep paths, pins and private evidence out of diagnostics.
+        print("! Cannot verify pilot replication. Check files and digests.", file=sys.stderr)
+        return 2
+    return _write_pilot_summary(encoded)
+
+
+def _cmd_pilot_review(args: argparse.Namespace) -> int:
+    try:
+        from .pilot_followup_io import read_review
+
+        raw = read_review(args.review)
+        if args.intake is None:
+            from .pilot_review import replay_review
+
+            result = replay_review(raw, args.expected_sha256)
+        else:
+            from .pilot_followup_io import read_intake
+            from .pilot_review import check_intake
+
+            intake_path, intake_pin = args.intake
+            intake_raw = read_intake(intake_path)
+            result = check_intake(raw, args.expected_sha256, intake_raw, intake_pin)
+        encoded = _encode_pilot_json(result)
+        review_changed = read_review(args.review) != raw
+        if args.intake is not None and read_intake(intake_path) != intake_raw:
+            raise ValueError("intake changed")
+        if review_changed:
+            raise ValueError("review changed")
+    except Exception:  # Keep paths, pins and private evidence out of diagnostics.
+        print("! Cannot verify pilot review. Check file and digest.", file=sys.stderr)
+        return 2
+    return _write_pilot_summary(encoded)
+
+
+def _cmd_pilot_comparison(args: argparse.Namespace) -> int:
+    from .pilot_comparison import comparison_report
+
+    sources = _PilotSources()
+    try:
+        pairing = sources.read(args.pairing, args.expected_sha256, maximum=32768)
+        baseline_plan = sources.read(args.baseline_plan)
+        candidate_plan = sources.read(args.candidate_plan)
+        baseline_attempts = sources.attempts(args.baseline_attempt)
+        candidate_attempts = sources.attempts(args.candidate_attempt)
+        summary = sources.read(args.verify) if args.verify is not None else None
+        result = comparison_report(
+            pairing, args.expected_sha256, baseline_plan, candidate_plan,
+            baseline_attempts, candidate_attempts,
+        )
+        encoded = sources.confirm(result, summary)
+    except Exception:  # Keep paths, pins and private evidence out of diagnostics.
+        print("! Cannot verify pilot comparison. Check files and digests.", file=sys.stderr)
+        return 2
+    return _write_pilot_summary(encoded)
 
 
 def _cmd_review_timing(args: argparse.Namespace) -> int:
@@ -3264,6 +3469,16 @@ class _SingleAuditValue(argparse.Action):
         setattr(namespace, self.dest, values)
 
 
+class _PilotAttempt(argparse.Action):
+    """Bound repeated file/digest pairs during parsing, before opening any files."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        attempts = getattr(namespace, self.dest)
+        if len(attempts) >= 200:
+            parser.error("too many attempts")
+        setattr(namespace, self.dest, [*attempts, values])
+
+
 class _SingleReviewValue(argparse.Action):
     """Do not silently replace a private source, destination or review kind."""
 
@@ -3294,11 +3509,25 @@ class _CommandParser(argparse.ArgumentParser):
         if self._catalog is not None and args and args[0] not in self._catalog:
             if len(args) != 1 or args[0] not in ("-h", "--help"):
                 self.exit(2, "lurebench: invalid command or options; see lurebench --help\n")
-        if (self.get_default("_guide") or self.get_default("func") is _cmd_review_timing) and args:
+        standalone_help = self.get_default("_guide") or self.get_default("func") in (
+            _cmd_review_timing, _cmd_payment_exposure, _cmd_payment_followup, _cmd_pilot_replication,
+            _cmd_pilot_review, _cmd_pilot_comparison,
+        )
+        if standalone_help and args:
             if any(flag.startswith("-h") or flag == "--help" for flag in args):
                 if len(args) != 1 or args[0] not in ("-h", "--help"):
                     self.error("help must be used alone")
         parsed, extras = super().parse_known_args(args, namespace)
+        if self.get_default("func") is _cmd_pilot_replication:
+            if (parsed.cutoff is not None) != bool(parsed.supplement):
+                self.error("--cutoff and --supplement must be used together")
+            if parsed.review_out is not None and (
+                parsed.followup_out is not None or parsed.verify_followup is not None
+            ):
+                self.error("--review-out cannot be used with follow-up options")
+        if self.get_default("func") is _cmd_payment_exposure:
+            if parsed.include_burden and parsed.missed_change is None:
+                self.error("--include-burden requires --missed-change")
         # Otherwise argparse forwards unknown options and values to the parent,
         # which echoes them verbatim even if the subcommand redacts its errors.
         if getattr(parsed, "func", None) is _cmd_label_assignments:
@@ -4654,8 +4883,124 @@ def build_parser() -> argparse.ArgumentParser:
     p_payment.add_argument("--missed-change", action=_SingleAuditValue, type=_missed_change,
                            metavar="K", help="also bound face value given exactly K more missed "
                            "fraud payments (negative for fewer; unknown individual amounts)")
+    p_payment.add_argument("--include-burden", action=_SingleReviewValue, nargs=0,
+                           help="also bound changes in benign referral count and face value "
+                           "for the same K (requires --missed-change)")
+    p_payment.add_argument("--review-budget", action=_SingleAuditValue, type=_review_budget,
+                           metavar="K", help="bound how much reviewing up to K payments (0 to "
+                           "10000) can narrow the unconditional change in missed fraud, "
+                           "optimizing count and face value separately")
     p_payment.set_defaults(func=_cmd_payment_exposure,
                            _audit_error="invalid payment-exposure arguments; see --help")
+    p_followup = sub.add_parser(
+        "payment-followup", allow_abbrev=False,
+        help="verify how much a payment review narrowed uncertainty about missed fraud",
+        description=(
+            "Compare planned and observed reductions in missed-fraud uncertainty by payment "
+            "count and USD face value. Verify both reconstructed cell tables against "
+            "independently approved digests."
+        ),
+    )
+    p_followup.add_argument("changes", metavar="CHANGES.json",
+                            help="private lure-payment-changes-v1 totals (up to 64 KiB)")
+    for flag, target in (
+        ("--expected-sha256", "the exact changes file"),
+        ("--before-cells-sha256", "canonical payment cells before review"),
+        ("--after-cells-sha256", "canonical payment cells after review"),
+    ):
+        p_followup.add_argument(flag, action=_SingleAuditValue, required=True, metavar="HEX",
+                                help=f"approved lowercase digest of {target}")
+    p_followup.set_defaults(func=_cmd_payment_followup,
+                            _audit_error="invalid payment-followup arguments; see --help")
+    p_pilot = sub.add_parser(
+        "pilot-replication", allow_abbrev=False,
+        help="summarize preassigned attempts at the synthetic operational pilot offline",
+        description=(
+            "Count verified, failed, stopped and missing attempts across preassigned slots. "
+            "Keep unknown times visible. Verification checks bytes, not actual times, "
+            "participant identity or consent. This is not evidence of fraud performance or adoption."
+        ),
+    )
+    p_pilot.add_argument("plan", metavar="PLAN.json",
+                         help="lure-pilot-replication-plan-v1 (all inputs up to 4096 bytes each)")
+    p_pilot.add_argument("--expected-sha256", action=_SingleAuditValue, required=True, metavar="HEX",
+                         help="approved lowercase SHA-256 of the exact plan file")
+    p_pilot.add_argument("--attempt", action=_PilotAttempt, nargs=2, default=(),
+                         metavar=("ATTEMPT.json", "HEX"),
+                         help="one attempt file and its approved lowercase SHA-256 (repeat up to 200 times)")
+    p_pilot.add_argument("--verify", action=_SingleAuditValue, metavar="SUMMARY.json",
+                         help="require a byte match with the canonical summary or addendum")
+    p_pilot.add_argument("--review-out", action=_SingleAuditValue, metavar="NEW.json",
+                         help="save inputs and report for pilot-review (private POSIX 0700 "
+                              "parent, new 0600 file, up to 4 MiB); hash separately with "
+                              "shasum -a 256 NEW.json; cannot combine with --followup-out "
+                              "or --verify-followup")
+    mode = p_pilot.add_mutually_exclusive_group()
+    mode.add_argument("--cutoff", action=_SingleAuditValue, nargs=2, metavar=("SUMMARY.json", "HEX"),
+                      help="replay the original attempts against an independently pinned "
+                           "summary; requires at least one --supplement")
+    mode.add_argument("--followup-out", action=_SingleAuditValue, metavar="NEW.json",
+                      help="save missing and untimed verified slots privately (0700 parent, "
+                           "new 0600 file); do not share with the summary")
+    mode.add_argument("--verify-followup", action=_SingleAuditValue, metavar="PRIVATE.json",
+                      help="recompute and compare a private follow-up without writing it")
+    p_pilot.add_argument("--supplement", action=_PilotAttempt, nargs=2, default=(),
+                         metavar=("ATTEMPT.json", "HEX"),
+                         help="with --cutoff, supply a late first return or the missing time "
+                              "for the same verified manifest, with the attempt file's "
+                              "approved SHA-256 (repeat up to 200 times)")
+    p_pilot.set_defaults(func=_cmd_pilot_replication,
+                         _audit_error="invalid pilot-replication arguments; see --help")
+    p_pilot_review = sub.add_parser(
+        "pilot-review", allow_abbrev=False,
+        help="replay a private synthetic pilot review offline from one pinned file",
+        description=(
+            "Recompute a summary or addendum from a private pilot-replication --review-out "
+            "file. Print the canonical report alone or, with --intake, inside a match result "
+            "with attempt and supplement counts. Verification checks bytes, not execution "
+            "or participant identity."
+        ),
+    )
+    p_pilot_review.add_argument("review", metavar="REVIEW.json",
+                                help="private lure-pilot-review-v1 (POSIX 0700 parent, "
+                                     "single-link 0600 file, up to 4 MiB)")
+    p_pilot_review.add_argument("--expected-sha256", action=_SingleAuditValue, required=True,
+                                metavar="HEX",
+                                help="independently approved lowercase SHA-256 of the entire review file")
+    p_pilot_review.add_argument("--intake", action=_SingleAuditValue, nargs=2,
+                                metavar=("INTAKE.json", "HEX"),
+                                help="match slots and file digests against the independent "
+                                     "lure-pilot-intake-v1 register (same private file rules, "
+                                     "up to 65536 bytes) and its approved lowercase SHA-256")
+    p_pilot_review.set_defaults(func=_cmd_pilot_review,
+                                _audit_error="invalid pilot-review arguments; see --help")
+    p_comparison = sub.add_parser(
+        "pilot-comparison", allow_abbrev=False,
+        help="compare reproducibility across two matched synthetic pilot revisions offline",
+        description=(
+            "Bound gains and losses in verification and on-time verification across all "
+            "planned pairs, including missing attempts. Print only aggregates, not the slot "
+            "mapping. Revision pins and planned order do not prove execution or identity."
+        ),
+    )
+    p_comparison.add_argument("pairing", metavar="PAIRING.json",
+                              help="private lure-pilot-pairing-v1 (up to 32768 bytes; "
+                                   "all other files up to 4096 bytes each)")
+    p_comparison.add_argument("--expected-sha256", action=_SingleAuditValue, required=True,
+                              metavar="HEX", help="approved lowercase SHA-256 of the exact pairing file")
+    for arm in ("baseline", "candidate"):
+        p_comparison.add_argument(f"--{arm}-plan", action=_SingleAuditValue, required=True,
+                                  metavar="PLAN.json",
+                                  help=f"{arm} lure-pilot-replication-plan-v1 pinned by the pairing")
+    for arm in ("baseline", "candidate"):
+        p_comparison.add_argument(f"--{arm}-attempt", action=_PilotAttempt, nargs=2, default=(),
+                                  metavar=("ATTEMPT.json", "HEX"),
+                                  help=f"one {arm} attempt file and its approved lowercase SHA-256 "
+                                       "(repeat up to 200 times)")
+    p_comparison.add_argument("--verify", action=_SingleAuditValue, metavar="SUMMARY.json",
+                              help="require an exact byte match with the canonical summary before printing")
+    p_comparison.set_defaults(func=_cmd_pilot_comparison,
+                              _audit_error="invalid pilot-comparison arguments; see --help")
     p_delay = sub.add_parser(
         "review-delay", allow_abbrev=False,
         help="bound on-time reviews using only arrivals and closures",

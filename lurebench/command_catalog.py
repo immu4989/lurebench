@@ -89,7 +89,11 @@ _GROUPS = {
         "audit-family-budget": "multiple sites simultaneous coverage bonferroni allocation",
         "audit-margin": "reviewer errors sensitivity sample tolerance false negatives",
         "audit-size": "plan minimum reviews sampling confidence target zero events",
-        "payment-exposure": "compare referrals missed fraud payments face value usd cents dollars",
+        "payment-exposure": "compare referrals missed fraud payments face value usd cents dollars "
+                            "review budget information conditional change tradeoff include burden "
+                            "workload false positives",
+        "payment-followup": "payments review changes before after cells planned observed reduction "
+                            "budget face value usd cents dollars follow up partial",
         "plan-referral-shift": "sample size budget policy comparison review capacity",
         "plan-review": "staffing schedule service backlog timeliness queue delay capacity standby",
         "referral-shift": "compare policy changes baseline candidate false negatives",
@@ -104,6 +108,13 @@ _GROUPS = {
     "Receipts and conformance": {
         "aggregate-receipts": "combine merge results privacy pooled metrics",
         "conformance": "check implementation compatibility validation tests",
+        "pilot-comparison": "paired revisions matched baseline candidate gains losses "
+                            "regression deadline crossover order pilot replication",
+        "pilot-replication": "lurescope study plan slots missing failed stopped untimed verified "
+                             "timing target bounds evidence verify replay summary private followup "
+                             "late returns addendum cutoff supplement",
+        "pilot-review": "private single file handoff bundle offline replay verify pinned sha256 "
+                        "digest summary addendum intake register completeness reconciliation",
         "verify-receipt": "check validate evidence pooled results",
     },
     "Agent controls and incident response": {

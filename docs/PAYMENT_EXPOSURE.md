@@ -128,6 +128,16 @@ The sum and size determine that multiset. Sort its step prices as
 above. Both endpoints increase with count, so the closest reachable
 negative and positive counts suffice to test opposite-sign changes.
 
+## Would a change in missed fraud affect legitimate payments?
+
+Add `--include-burden` to `--missed-change K` to
+[bound changes in benign referrals at the same K](PAYMENT_BURDEN.md).
+
+## Have time to resolve only a few records?
+
+Use [a fixed review budget](PAYMENT_REVIEW.md) to bound the benefit of
+resolving whole records, without receiving their IDs or individual amounts.
+
 ## Optional: reproduce the cells with LureScope
 
 Save the synthetic register below as `private/register.json` (UTF-8,
