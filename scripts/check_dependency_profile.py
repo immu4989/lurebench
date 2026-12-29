@@ -186,6 +186,7 @@ def _compare(args):
         installed = _sibling("installed_dependency_profile")
         result = installed.compare_installation(
             raw[0], result, raw[3], legacy=bool(args.legacy_inspect_v1),
+            check_closure=bool(args.check_closure),
         )
     encoded = alerts._encode(result)
     if len(encoded) > LIMIT or tuple(lock._capture(path, LIMIT) for path in paths) != raw:
@@ -218,6 +219,8 @@ def main(argv=None):
     parser.add_argument("--extra", action="append", default=[])
     parser.add_argument("--inspect", type=Path, action=_Once,
                         help="also compare retained pip inspect v1 metadata with this profile")
+    parser.add_argument("--check-closure", action="count", default=0,
+                        help="with --inspect, check the full declared dependency chain (v3)")
     parser.add_argument("--legacy-inspect-v1", action="count", default=0,
                         help="only replay a pre-v2 installed report without declaration checks")
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -225,6 +228,10 @@ def main(argv=None):
     mode.add_argument("--verify", type=Path, action=_Once)
     try:
         args = parser.parse_args(argv)
+        if args.check_closure and (
+            args.check_closure != 1 or args.inspect is None or args.legacy_inspect_v1
+        ):
+            raise ValueError("closure requires installed v3 comparison")
         if args.legacy_inspect_v1 and (
             args.legacy_inspect_v1 != 1 or args.inspect is None or args.verify is None
         ):
@@ -250,6 +257,8 @@ def main(argv=None):
             summary["legacy_inspect_v1"] = True
         else:
             summary["project_metadata"] = result["project_metadata"]
+        if args.check_closure:
+            summary["closure"] = {key: result["closure"][key] for key in ("status", "counts")}
     print(json.dumps(summary, sort_keys=True))
     return EXITS[result["status"]]
 

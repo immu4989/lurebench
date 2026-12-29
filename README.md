@@ -77,6 +77,7 @@ private data. Use `lurebench commands --json` for the full index.
 | Verify built wheel contents before installation | [Integrity gate, exact source checks and limitations](docs/WHEEL_INTEGRITY.md) **(unreleased)** |
 | Build with a reviewed toolchain inventory | [Hash-pinned build environment and offline wheelhouse](docs/BUILD_ENVIRONMENT.md) **(unreleased)** |
 | Audit runtime and build dependencies separately | [Exact advisory coverage and retained diagnostics](docs/DEPENDENCY_AUDIT.md) **(unreleased)** |
+| Check for missing or incompatible transitive dependencies | [Review installed dependency chains offline](docs/DEPENDENCY_CLOSURE.md) **(unreleased)** |
 
 The project is a **research pilot**, not a deployment-safety certificate. New
 source-branch features are not included in the published PyPI 0.11.0 package.

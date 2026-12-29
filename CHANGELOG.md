@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The offline dependency reviewer now accepts `--inspect` with
+  [`--check-closure`](docs/DEPENDENCY_CLOSURE.md) to check transitive
+  requirements, extras and Python compatibility. The default installed
+  report stays at v2; use the flag to write or replay v3.
+
 - `payment-exposure` bounds changes in missed fraud and benign referrals
   by both payment count and USD face value. It uses aggregate cells and
   preserves shared, unresolved labels and unknown decisions. Use

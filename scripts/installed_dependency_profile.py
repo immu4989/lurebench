@@ -1,4 +1,4 @@
-"""Check installed inventory and root declarations against a reconstructed profile.
+"""Check installed inventory, root declarations and optionally dependency closure.
 
 The pip inspect input is evidence, never code: do not open its paths or URLs.
 Only call this helper with a profile freshly computed by check_dependency_profile.
@@ -8,17 +8,22 @@ from __future__ import annotations
 
 import importlib.util
 import tomllib
+from importlib.metadata import version as distribution_version
 from pathlib import Path
 
 from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name, canonicalize_version
 from packaging.version import Version
 
-_spec = importlib.util.spec_from_file_location(
-    "reconcile_dependabot", Path(__file__).with_name("reconcile_dependabot.py"),
-)
-alerts = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(alerts)
+
+def _sibling(name):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+alerts = _sibling("reconcile_dependabot")
 
 MAX_DISTRIBUTIONS = 10_000
 PACKAGE_STATES = ("match", "missing", "unexpected", "version_mismatch")
@@ -64,7 +69,7 @@ def _observed(raw, environment, root):
         observed[name] = value, editable, "direct_url" in item
         if name == root:
             root_metadata = item["metadata"]
-    return pip_version, observed, root_metadata
+    return pip_version, observed, root_metadata, items
 
 
 def _installed_alerts(comparison, observed):
@@ -87,17 +92,28 @@ def _installed_alerts(comparison, observed):
     return rows
 
 
-def compare_installation(project_raw, profile, inspect_raw, *, legacy=False):
+def compare_installation(project_raw, profile, inspect_raw, *, legacy=False, check_closure=False):
     """Compare the local project plus every selected dependency, without ignore lists."""
     comparison = profile["lock_comparison"]
     if comparison["sources"]["project_sha256"] != alerts._hash(project_raw):
         raise ValueError("profile project mismatch")
     if type(legacy) is not bool:
         raise ValueError("legacy must be boolean")
+    if type(check_closure) is not bool or (legacy and check_closure):
+        raise ValueError("closure requires a boolean option and non-legacy comparison")
+    if check_closure and distribution_version("packaging") != alerts.PARSER:
+        raise ValueError("closure requires packaging==26.3")
     project = tomllib.loads(project_raw.decode("utf-8"))["project"]
     root, version = _identity(project)
     selected = profile["inventory"]
-    pip_version, observed, metadata = _observed(inspect_raw, selected["environment"], root)
+    environment = selected["environment"]
+    try:
+        pip_version, observed, metadata, installed = _observed(inspect_raw, environment, root)
+        if not legacy:
+            project_metadata = _sibling("project_metadata").compare(project, metadata)
+    except (ValueError, KeyError, TypeError, RecursionError, OverflowError):
+        # Parser errors can include private names and requirement text.
+        raise ValueError("invalid inspection or project metadata") from None
     expected = {item["name"]: item["version"] for item in selected["selected_packages"]}
     expected[root] = version
     packages = []
@@ -132,17 +148,25 @@ def compare_installation(project_raw, profile, inspect_raw, *, legacy=False):
             "no_advisory_refresh_dependency_installation_or_deployment_approval",
         ],
     }
-    if not legacy:
-        spec = importlib.util.spec_from_file_location(
-            "project_metadata", Path(__file__).with_name("project_metadata.py"),
+    if legacy:
+        return result
+
+    result["schema"] = "lure-installed-profile-v2"
+    result["project_metadata"] = project_metadata
+    drift = project_metadata["status"] != "match"
+    if check_closure:
+        result["schema"] = "lure-installed-profile-v3"
+        result["closure"] = _sibling("dependency_closure").check_closure(
+            root, profile["extras"], environment, installed,
         )
-        helper = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(helper)
-        result["schema"] = "lure-installed-profile-v2"
-        result["project_metadata"] = helper.compare(project, metadata)
+        result["limitations"].append(
+            "closure_checks_supplied_metadata_only_not_installed_bytes_or_runtime_reachability"
+        )
+        drift = drift or result["closure"]["status"] == "drift"
+    else:
         result["limitations"].append(
             "root_dependency_declarations_only_not_build_or_transitive_metadata"
         )
-        if result["project_metadata"]["status"] != "match" and status != "incomplete":
-            result["status"] = "drift"
+    if drift and status != "incomplete":
+        result["status"] = "drift"
     return result

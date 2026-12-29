@@ -180,6 +180,10 @@ alert or deploy. Keep the separate runtime and build audits.
 
 ### Compare a retained installation offline
 
+To also check transitive requirements and activated extras, see
+[Check installed dependency closure offline](DEPENDENCY_CLOSURE.md).
+The optional `--check-closure` flag selects installed v3 for both creation and replay.
+
 Collect an unfiltered [pip inspect](https://pip.pypa.io/en/stable/cli/pip_inspect/)
 [report (format version `"1"`)](https://pip.pypa.io/en/stable/reference/inspect-report/)
 separately, using the approved, trusted interpreter and pip of the target virtual
