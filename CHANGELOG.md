@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Security
+- Updated Certifi, Filelock, HTTPX2, Setuptools, Transformers and urllib3
+  across the lockfile, including the separate Python 3.10 HTTPX2 resolution.
+  Enforced minimum versions in the affected extras for wheel installations.
+- Removed Accelerate from Llama Guard. Use one device and safetensors weights.
+  Hub and both local model extras now require Python 3.11+; the dependency-free
+  core still runs on 3.10. Recreate optional environments from the new lock;
+  upgrading a wheel alone does not remove obsolete packages.
+- Hub users need `huggingface_hub>=1.0`. Standalone Hub and model extras
+  enforce the Certifi minimum too. `publish --push` checks the Python
+  version and client import before writing local output. On Python 3.10,
+  `eval` keeps completed results but exits 1 if a requested model was
+  excluded by the Python requirement.
+
 ## 0.11.0 — 2026-08-23
 
 ### Added

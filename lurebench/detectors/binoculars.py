@@ -5,7 +5,7 @@ written by an LLM?", so LureBench scores it on the ``provenance`` task, not the
 ``fraud`` task. It is dormant upstream (last release May 2024) and academic-only,
 which is exactly why it belongs here as a baseline rather than a dependency.
 
-Install the extra:  pip install "lurebench[binoculars]"
+On Python >=3.11:  pip install "lurebench[binoculars]"
 and the package:    pip install git+https://github.com/ahans30/Binoculars
 """
 
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Optional
 
+from .._optional import require_model_python
 from ..schema import Lure
 from .base import Detector
 
@@ -23,6 +24,7 @@ class BinocularsDetector(Detector):
     requires = ["torch", "transformers", "binoculars @ git+https://github.com/ahans30/Binoculars"]
 
     def __init__(self) -> None:
+        require_model_python("binoculars")
         try:
             from binoculars import Binoculars  # type: ignore
         except ImportError as exc:  # pragma: no cover - exercised only without the extra

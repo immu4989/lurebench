@@ -4,8 +4,8 @@ Assembles a Hub-ready dataset directory (shards + dataset card + manifest) and,
 optionally, pushes it. The ``huggingface_hub`` dependency is lazy so the core
 package stays dependency-free.
 
-    pip install "lurebench[hub]"
-    huggingface-cli login          # or set HF_TOKEN
+    pip install "lurebench[hub]"   # Python 3.11+
+    hf auth login                 # or set HF_TOKEN
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ import shutil
 from pathlib import Path
 from typing import Optional
 
+from ._optional import require_model_python
 from .manifest import build_manifest, check_balance
 from .schema import Lure, load_jsonl
 
@@ -90,13 +91,19 @@ def assemble(
     return {"manifest": manifest, "warnings": warnings, "out_dir": str(out)}
 
 
-def push(out_dir: str, repo_id: str, private: bool = True, token: Optional[str] = None) -> str:
-    """Upload an assembled directory to the Hub as a dataset repo."""
+def require_hub_api():
+    """Check the optional client without reading a token or creating a repository."""
+    require_model_python("hub")
     try:
         from huggingface_hub import HfApi  # type: ignore
-    except ImportError as exc:  # pragma: no cover
+    except ImportError as exc:
         raise ImportError("push requires the 'hub' extra: pip install 'lurebench[hub]'") from exc
+    return HfApi
 
+
+def push(out_dir: str, repo_id: str, private: bool = True, token: Optional[str] = None) -> str:
+    """Upload an assembled directory to the Hub as a dataset repo."""
+    HfApi = require_hub_api()
     token = token or os.environ.get("HF_TOKEN")
     api = HfApi(token=token)
     api.create_repo(repo_id=repo_id, repo_type="dataset", private=private, exist_ok=True)

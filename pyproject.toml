@@ -36,15 +36,48 @@ classifiers = [
 dependencies = []   # the core harness and heuristic baseline run dependency-free
 
 [project.optional-dependencies]
-binoculars = ["torch>=2.0", "transformers>=4.38"]
-llamaguard = ["torch>=2.0", "transformers>=4.38", "accelerate>=0.26"]
-openai = ["openai>=1.0"]
-hub = ["huggingface_hub>=0.23"]
-generate = ["anthropic>=0.40"]
+# Keep security floors in wheel metadata, not just uv's project-local resolver.
+# Patched Filelock and Transformers require 3.11+. Retain the existing
+# Python 3.10 core, training, development and receipt environments.
+binoculars = [
+    "certifi>=2026.10.19; python_version >= '3.11'",
+    "torch>=2.6; python_version >= '3.11'",
+    "setuptools>=84.1.0; python_version >= '3.11'",
+    "httpx2>=2.12.0; python_version >= '3.11'",
+    "transformers>=5.25.0; python_version >= '3.11'",
+    "filelock>=4.3.0; python_version >= '3.11'",
+]
+llamaguard = [
+    "certifi>=2026.10.19; python_version >= '3.11'",
+    "torch>=2.6; python_version >= '3.11'",
+    "setuptools>=84.1.0; python_version >= '3.11'",
+    "httpx2>=2.12.0; python_version >= '3.11'",
+    "transformers>=5.25.0; python_version >= '3.11'",
+    "filelock>=4.3.0; python_version >= '3.11'",
+]
+openai = ["openai>=1.0", "httpx2>=2.12.0", "certifi>=2026.10.19"]
+hub = [
+    "huggingface_hub>=1.0; python_version >= '3.11'",
+    "certifi>=2026.10.19; python_version >= '3.11'",
+    "httpx2>=2.12.0; python_version >= '3.11'",
+    "filelock>=4.3.0; python_version >= '3.11'",
+]
+generate = ["anthropic>=0.40", "certifi>=2026.10.19"]
 train = ["scikit-learn>=1.6,<1.7", "joblib>=1.3"]
 receipts = ["cryptography>=42"]
-dev = ["pytest>=7", "ruff>=0.15,<0.17", "stix2-validator>=3.2", "jsonschema>=4.23", "cryptography>=42", "build>=1.2"]
-all = ["torch>=2.0", "transformers>=4.38", "accelerate>=0.26", "openai>=1.0", "huggingface_hub>=0.23", "anthropic>=0.40", "scikit-learn>=1.6,<1.7", "joblib>=1.3", "cryptography>=42"]
+dev = [
+    "pytest>=7", "ruff>=0.15,<0.17", "stix2-validator>=3.2", "jsonschema>=4.23",
+    "cryptography>=42", "build>=1.2", "certifi>=2026.10.19", "urllib3>=2.8.0",
+]
+all = [
+    "torch>=2.6; python_version >= '3.11'",
+    "setuptools>=84.1.0; python_version >= '3.11'",
+    "httpx2>=2.12.0", "certifi>=2026.10.19",
+    "transformers>=5.25.0; python_version >= '3.11'",
+    "huggingface_hub>=1.0; python_version >= '3.11'",
+    "filelock>=4.3.0; python_version >= '3.11'",
+    "openai>=1.0", "anthropic>=0.40", "scikit-learn>=1.6,<1.7", "joblib>=1.3", "cryptography>=42",
+]
 
 [project.scripts]
 lurebench = "lurebench.cli:main"

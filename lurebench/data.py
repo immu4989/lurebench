@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import List
 
+from ._optional import require_model_python
 from .schema import Lure, load_jsonl
 
 HUB_REPO = "immu4989/lurebench-core"
@@ -27,6 +28,7 @@ def load_core(split: str = "test", repo_id: str = HUB_REPO) -> List[Lure]:
         raise ValueError(
             f"split must be 'train', 'validation' or 'test', got {split!r}"
         )
+    require_model_python("hub")
     try:
         from huggingface_hub import hf_hub_download
     except ImportError as exc:  # pragma: no cover
