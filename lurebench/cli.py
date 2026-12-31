@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import List
 
+from ._optional import UnsupportedExtraPython
 from .attacks import available as attacks_available
 from .attacks import get_attack
 from .audit import audit_splits
@@ -24,7 +25,7 @@ from .detectors import available, get_detector
 from .generate import GenerationSpec, generate_records, get_generator, screen
 from .generate import available as gen_available
 from .harness import Report, collect_scores, run
-from .hub import assemble, push
+from .hub import assemble, push, require_hub_api
 from .ingest import available as ingest_available
 from .ingest import dedupe, get_adapter
 from .leaderboard import evaluate_detectors, render_markdown, write_json
@@ -274,17 +275,19 @@ def _cmd_assemble_core(args: argparse.Namespace) -> int:
         print(f"  ! balance: {warning}", file=sys.stderr)
 
     print(f"\nwrote {paths['train']}, {paths['validation']} and {paths['test']}")
-    print("Next — assemble the Hub dir and (optionally) push:")
+    print("Next — assemble the Hub directory locally:")
     print(f"  lurebench publish -s train={paths['train']} "
           f"-s validation={paths['validation']} -s test={paths['test']} "
-          f"-r lurebench/core -o {args.out}/hub --push")
+          f"-r lurebench/core -o {args.out}/hub")
     return 0
 
 
 def _cmd_publish(args: argparse.Namespace) -> int:
     try:
         splits = _parse_splits(args.split)
-    except ValueError as exc:
+        if args.push:
+            require_hub_api()  # Before assemble() can replace any local files.
+    except (ValueError, ImportError) as exc:
         print(f"! {exc}", file=sys.stderr)
         return 1
 
@@ -301,7 +304,7 @@ def _cmd_publish(args: argparse.Namespace) -> int:
             return 1
         print(f"pushed to {url}")
     else:
-        print("(dry run — pass --push to upload to the Hugging Face Hub)")
+        print("(local only — --push needs Python >=3.11, the hub extra and authentication)")
     return 0
 
 
@@ -310,11 +313,14 @@ def _cmd_eval(args: argparse.Namespace) -> int:
     names: List[str] = args.detector or ["heuristic-v0"]
 
     reports: List[Report] = []
+    unsupported = False
     for name in names:
         try:
             detector = get_detector(name)
             reports.append(run(detector, dataset, threshold=args.threshold, task=args.task))
         except Exception as exc:  # noqa: BLE001 - one detector must not abort the run
+            if isinstance(exc, UnsupportedExtraPython):
+                unsupported = True
             print(f"! skipping {name}: {type(exc).__name__}: {exc}", file=sys.stderr)
             continue
 
@@ -351,7 +357,9 @@ def _cmd_eval(args: argparse.Namespace) -> int:
                 )
                 print(f"    {int(args.confidence * 100)}% paired bootstrap: {rendered}")
         print()
-    return 0
+    # Keep completed results, but don't report a complete run on Python 3.10
+    # when an explicitly requested detector was excluded by our markers.
+    return 1 if unsupported else 0
 
 
 def _cmd_robustness(args: argparse.Namespace) -> int:
@@ -961,7 +969,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_pub.add_argument("--repo", "-r", required=True, help="Hub dataset repo id, e.g. lurebench/core")
     p_pub.add_argument("--out", "-o", required=True, help="local output directory to assemble into")
     p_pub.add_argument("--version", default="v1")
-    p_pub.add_argument("--push", action="store_true", help="upload to the Hub (needs 'hub' extra + auth)")
+    p_pub.add_argument(
+        "--push", action="store_true", help="upload to the Hub (Python >=3.11, hub extra + auth)"
+    )
     p_pub.add_argument("--public", action="store_true", help="create a public repo (default: private)")
     p_pub.set_defaults(func=_cmd_publish)
 

@@ -9,6 +9,29 @@ permissions:
   contents: read
 
 jobs:
+  guard-cpu:
+    # The locked macOS wheel avoids the large Linux CUDA runtime dependency.
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@ae62891fec2bb8e7d6c99fc78c9fec3a63790f8d # v10.0.0
+        with:
+          version: "0.12.3"
+          enable-cache: false
+      - name: Install locked single-device model stack
+        run: uv sync --locked --python 3.12 --extra dev --extra llamaguard
+      - name: Load and run synthetic weights without Accelerate or a remote model
+        env:
+          LUREBENCH_TEST_GUARD_CPU: "1"
+          HF_HUB_OFFLINE: "1"
+        run: uv run --offline --frozen pytest -q tests/test_llama_guard_cpu_stack.py
+
   test:
     runs-on: ubuntu-latest
     strategy:
@@ -26,7 +49,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
       - name: Install
-        run: uv sync --frozen --python "${{ matrix.python-version }}" --extra dev --extra train
+        run: uv sync --locked --python "${{ matrix.python-version }}" --extra dev --extra train
       - name: Lint
         run: uv run --frozen ruff check lurebench tests scripts
       - name: Tests
@@ -39,6 +62,11 @@ jobs:
       - name: Build distributions
         if: matrix.python-version == '3.12'
         run: uv build
+      - name: Verify wheel and source dependency metadata
+        if: matrix.python-version == '3.12'
+        env:
+          LURE_DIST_DIR: dist
+        run: uv run --frozen pytest -q tests/test_distribution_dependencies.py
 
   container-contract:
     runs-on: ubuntu-latest
@@ -53,7 +81,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
       - name: Install
-        run: uv sync --frozen --python 3.12 --extra dev
+        run: uv sync --locked --python 3.12 --extra dev
       - name: Build reference detector
         run: docker build --tag lurebench-reference-detector:ci examples/container-detector
       - name: Exercise isolated protocol

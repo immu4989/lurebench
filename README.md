@@ -150,7 +150,22 @@ python -m pip install -e .
 lurebench eval --dataset data/samples/lures.jsonl --detector heuristic-v0
 ```
 
-The full `lurebench-core` corpus lives on the [Hugging Face Hub](https://huggingface.co/datasets/immu4989/lurebench-core). Load it in one call, no manual file placement (`v0.2`):
+The core, training and receipt workflows still support Python 3.10.
+Use **Python 3.11+** for `hub`, `binoculars`, and `llamaguard`. On 3.10,
+installers skip these dependencies even with `[all]`. Llama Guard now needs
+safetensors weights that fit on one device. `auto` selects CUDA, then MPS,
+then CPU; it no longer shards or offloads weights through Accelerate.
+Explicit CUDA or MPS requests fail before loading weights if unavailable.
+On 3.10, `eval` exits 1 if either excluded model was requested, even when
+it also prints results for supported detectors.
+
+`publish` without `--push` still assembles a local directory on 3.10.
+Uploading requires Python 3.11+, Hub client 1.0+ and authentication. The
+command checks Python and the client before replacing local files; it
+does not check remote permissions until the actual upload.
+
+The full `lurebench-core` corpus lives on the [Hugging Face Hub](https://huggingface.co/datasets/immu4989/lurebench-core). Install the Hub extra with
+`python -m pip install -e ".[hub]"` before loading it:
 
 ```python
 from lurebench import load_core, run
